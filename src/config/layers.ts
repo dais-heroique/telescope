@@ -13,7 +13,8 @@ export const PRIX_BINS = [
   { from: 2500, color: "#7cc7b2", label: "2 500 à 4 000" },
   { from: 4000, color: "#3b9fa8", label: "4 000 à 5 500" },
   { from: 5500, color: "#22709a", label: "5 500 à 7 500" },
-  { from: 7500, color: "#263c7d", label: "plus de 7 500" },
+  { from: 7500, color: "#263c7d", label: "7 500 à 10 000" },
+  { from: 10000, color: "#3d1258", label: "plus de 10 000" },
 ];
 /** Bornes adaptées aux valeurs réelles du score ; en vue large la couleur est la moyenne du secteur. */
 export const SCORE_BINS = [
