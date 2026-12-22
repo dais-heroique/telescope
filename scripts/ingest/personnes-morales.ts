@@ -3,7 +3,7 @@ import { compressors } from "hyparquet-compressors";
 import { cachePath, download } from "./lib/download";
 import { db, trackRun } from "./lib/db";
 import { resolveResource } from "./lib/datagouv";
-import { buildIdu } from "./lib/parsers";
+import { buildIdu, inseeFromDgfip } from "./lib/parsers";
 import { droitRank } from "../../src/lib/parcelle/droits";
 
 type PmRow = {
@@ -31,7 +31,7 @@ async function readDep(dep: string, title: RegExp, dest: string): Promise<{ rows
     for (const x of rows) {
       if (x.departement !== dep || !x.numero_siren) continue;
       millesime = Math.max(millesime ?? 0, Number(x.millesime ?? 0)) || null;
-      const idu = buildIdu(x.code_insee, x.section, x.numero_parcelle, x.prefixe);
+      const idu = buildIdu(inseeFromDgfip(x.code_insee), x.section, x.numero_parcelle, x.prefixe);
       const key = `${idu}|${x.numero_siren}`;
       const prev = map.get(key);
       if (prev) prev.nb++;

@@ -8,6 +8,11 @@ export function buildIdu(insee: string, section: string, numero: string | number
   return `${insee}${pre}${sec}${num}`;
 }
 
+/** Code commune des fichiers DGFiP → INSEE : outre-mer, le département y est écrit sur 3 chiffres (« 972207 » = 97207). */
+export function inseeFromDgfip(code: string): string {
+  return /^97\d{4}$/.test(code) ? `97${code.slice(3)}` : code;
+}
+
 /** IDU → composants. */
 export function parseIdu(idu: string) {
   if (!/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/.test(idu)) return null;

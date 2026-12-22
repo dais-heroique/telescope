@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIdu, depFromInsee, parseIdu, rentalBanDate, summarizeMutation, toNumber, worstDpe } from "./parsers";
+import { buildIdu, depFromInsee, inseeFromDgfip, parseIdu, rentalBanDate, summarizeMutation, toNumber, worstDpe } from "./parsers";
 
 describe("IDU cadastraux", () => {
   it("construit l'IDU à 14 caractères", () => {
@@ -74,5 +74,16 @@ describe("agrégation d'une mutation DVF", () => {
   });
   it("ignore les natures autres que Vente (ex. VEFA, adjudication)", () => {
     expect(summarizeMutation([{ nature_mutation: "Vente en l'état futur d'achèvement", valeur_fonciere: "300000", type_local: "Appartement", surface_reelle_bati: "60" }]).prix_m2).toBeNull();
+  });
+});
+
+describe("codes communes des fichiers DGFiP", () => {
+  it("outre-mer : département sur 3 chiffres ramené au code INSEE", () => {
+    expect(inseeFromDgfip("972207")).toBe("97207");
+    expect(buildIdu(inseeFromDgfip("972207"), "C", 2223)).toBe("972070000C2223");
+  });
+  it("métropole et Corse : inchangé", () => {
+    expect(inseeFromDgfip("74010")).toBe("74010");
+    expect(inseeFromDgfip("2A004")).toBe("2A004");
   });
 });

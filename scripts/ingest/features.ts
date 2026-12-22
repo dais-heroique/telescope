@@ -34,6 +34,17 @@ export async function buildFeatures(dep: string) {
       where bp.dep = $1 group by bp.idu`);
     await q(`create index on t_bat (idu)`);
 
+    // ── Bâti du cadastre : surface réellement couverte sur chaque parcelle. La BDNB oublie des annexes et des constructions récentes,
+    //    et n'existe pas outre-mer : sans ce contrôle, un terrain bâti passerait pour nu. (< 5 m² : débord d'un mur voisin, ignoré) ──
+    await q(`drop table if exists t_cad`);
+    await q(`create temp table t_cad as
+      select idu, count(*)::int as nb, sum(m2) as emprise from (
+        select p.idu, st_area(case when st_coveredby(c.geom_3857, p.geom_3857) then c.geom_3857 else st_intersection(c.geom_3857, p.geom_3857) end) * cos(radians(st_y(p.pt))) ^ 2 as m2
+        from cad_batiments c join parcelles p on p.dep = $1 and st_intersects(c.geom_3857, p.geom_3857)
+        where c.dep = $1
+      ) x where m2 >= 5 group by idu`);
+    await q(`create index on t_cad (idu)`);
+
     // ── Copropriétés RNIC (rattachement par référence cadastrale) ──
     await q(`drop table if exists t_copro`);
     await q(`create temp table t_copro as
@@ -123,8 +134,8 @@ export async function buildFeatures(dep: string) {
         nb_dpe, dpe_latest, dpe_latest_date, dpe_worst, is_passoire, dpe_conso_m2,
         plu_type, plu_libelle, nb_permis_5y, last_permis_date, nb_permis_proches, computed_at)
       select p.idu, p.dep, p.insee, p.contenance,
-        coalesce(b.nb, 0), round(b.emprise::numeric, 1),
-        case when p.contenance is not null then greatest(p.contenance - coalesce(b.emprise, 0), 0) end,
+        coalesce(b.nb, cad.nb, 0), round(coalesce(cad.emprise, b.emprise)::numeric, 1),
+        case when p.contenance is not null then greatest(p.contenance - coalesce(cad.emprise, b.emprise, 0), 0) end,
         b.annee, b.nb_log, b.niveaux, b.hauteur, b.usage, ad.adr,
         (c.idu is not null or coalesce(b.copro, false)), coalesce(c.numero, b.copro_numero), coalesce(c.nb_lots, b.copro_lots),
         (m.idu is not null), coalesce(m.n, 0), m.siren, m.denomination, m.forme, m.groupe,
@@ -138,6 +149,7 @@ export async function buildFeatures(dep: string) {
         now()
       from parcelles p
       left join t_bat b on b.idu = p.idu
+      left join t_cad cad on cad.idu = p.idu
       left join t_copro c on c.idu = p.idu
       left join t_pm m on m.idu = p.idu
       left join t_sales s on s.idu = p.idu
@@ -280,7 +292,7 @@ async function communeStats(q: (text: string) => Promise<unknown>) {
              100.0 * count(*) filter (where f.last_sale_date > (select d from anchor) - interval '12 months') / count(*) as rate
       from parcel_features f where f.dep = $1 and f.usage_principal = 'Résidentiel individuel' group by f.insee
     ), turn as (
-      select f.insee, 100.0 * count(*) filter (where f.last_sale_date > (select d from anchor) - interval '12 months') / nullif(count(*) filter (where f.nb_batiments > 0), 0) as t
+      select f.insee, 100.0 * count(*) filter (where f.last_sale_date > (select d from anchor) - interval '12 months') / coalesce(nullif(count(f.usage_principal), 0), nullif(count(*) filter (where f.nb_batiments > 0), 0)) as t
       from parcel_features f where f.dep = $1 group by f.insee
     ), px as (
       select insee, percentile_cont(0.5) within group (order by prix_m2) as p from dvf_mutations
