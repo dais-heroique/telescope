@@ -292,7 +292,7 @@ function EntityCard({ e }: { e: OwnerEntity }) {
         {e.siege && <Row k="Siège" v={e.siege} />}
       </dl>
       {e.dirigeants && e.dirigeants.length > 0 && <div><p className="mt-1 font-medium">Dirigeants (registre des entreprises)</p><ul>{e.dirigeants.map((d, i) => <li key={i}>{d.nom}{d.qualite ? ` — ${d.qualite}` : ""}</li>)}</ul></div>}
-      {e.annonces && e.annonces.length > 0 && <div><p className="mt-1 font-medium">Annonces légales (BODACC)</p><ul>{e.annonces.map((a, i) => <li key={i}>{fmtDate(a.date)} · {a.famille} · {a.type}</li>)}</ul></div>}
+      {e.annonces && e.annonces.length > 0 && <div><p className="mt-1 font-medium">Annonces légales (BODACC)</p><ul>{e.annonces.slice(0, 5).map((a, i) => <li key={i}>{fmtDate(a.date)} · {a.famille} · {a.type}</li>)}</ul></div>}
     </div>
   );
 }
@@ -314,7 +314,7 @@ function ProprietaireTab({ base, onOccupants }: { base: ParcelBase; onOccupants:
         <div className="space-y-4 text-sm">
           <section className="space-y-2">
             <h3 className="font-semibold">À qui ça appartient</h3>
-            <p className="flex items-center gap-2 font-medium">{OWNER_TITLE[q.data.type]}{q.data.publicOwner && <Badge variant="secondary">public</Badge>}</p>
+            <div className="flex items-center gap-2 font-medium">{OWNER_TITLE[q.data.type]}{q.data.publicOwner && <Badge variant="secondary">public</Badge>}</div>
             <p className="text-xs text-muted-foreground">{q.data.note}</p>
             {q.data.warning && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">{q.data.warning}</p>}
             {q.data.copro && <div className="rounded-lg border p-3 text-xs"><p className="font-medium">Copropriété immatriculée</p><p>{q.data.copro.nom ?? q.data.copro.numero} · {q.data.copro.lots ?? "?"} lots</p></div>}
@@ -412,7 +412,7 @@ function OccupantList({ list }: { list: Occupant[] }) {
     <ul className="space-y-1.5">
       {list.map((o) => (
         <li key={o.siret} className="rounded-lg border p-2 text-xs">
-          <p className="font-medium">{o.name} {o.isSiege && <Badge variant="secondary">siège</Badge>}</p>
+          <div className="font-medium">{o.name} {o.isSiege && <Badge variant="secondary">siège</Badge>}</div>
           <p className="text-muted-foreground">{[o.adresse, o.naf && `activité ${o.naf}`, o.since && `depuis ${fmtDate(o.since)}`].filter(Boolean).join(" · ")}</p>
           {!o.individual && <a className="underline" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${o.siren}`} target="_blank" rel="noreferrer">Fiche de l&apos;entreprise ({o.siren})</a>}
         </li>
