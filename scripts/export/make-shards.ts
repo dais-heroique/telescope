@@ -10,6 +10,7 @@ import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, sta
 import { pipeline } from "node:stream/promises";
 import { constants, createBrotliCompress } from "node:zlib";
 import { decodeGeom, geomBBox } from "../../src/lib/geo/codec";
+import { buildLandOverview, buildOverview } from "./make-overview";
 import { DATA_INDEXES, DATA_TABLES } from "../../src/lib/server/data-schema";
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split("=")[1];
@@ -19,11 +20,14 @@ const OUT = arg("out") ?? "out/shards";
 const TARGET = Number(arg("target-mb") ?? 40) * 1e6;
 const WORK = arg("work") ?? `${OUT}/.work`;
 
-/** Parcelles utiles : bâties, notées, détectées, avec ventes/DPE, personnes morales ou copropriétés. Les autres sont affichées via les tuiles IGN. */
-const KEEP = "(coalesce(nb_batiments,0) > 0 or score is not null or is_dent_creuse = 1 or is_divisible = 1 or is_monopropriete = 1 or coalesce(nb_ventes,0) > 0 or coalesce(nb_dpe,0) > 0 or is_pm = 1 or is_copro = 1)";
+/**
+ * Parcelles « riches » : bâties, notées, détectées, avec ventes/DPE, personnes morales ou copropriétés. Les autres (terrains nus) sont aussi
+ * dans les morceaux — un filtre « plus de 10 000 m² » doit toutes les trouver — mais pèsent moins et ont leur propre fichier de vue large.
+ */
+const RICH = "(coalesce(nb_batiments,0) > 0 or score is not null or is_dent_creuse = 1 or is_divisible = 1 or is_monopropriete = 1 or coalesce(nb_ventes,0) > 0 or coalesce(nb_dpe,0) > 0 or is_pm = 1 or is_copro = 1)";
 
 // Octets approximatifs par ligne (tables + index) pour équilibrer la taille des morceaux.
-const BYTES = { parcelle: 420, batiment: 190, bat_parcelle: 70, dvf: 190, dpe: 330, pm: 230, permis: 130, zone: 400 };
+const BYTES = { parcelle: 420, terrain: 230, batiment: 190, bat_parcelle: 70, dvf: 190, dpe: 330, pm: 230, permis: 130, zone: 400 };
 
 interface Commune { insee: string; bbox: [number, number, number, number]; n: number; w: number; }
 
@@ -74,23 +78,39 @@ async function compress(file: string): Promise<number> {
   return statSync(out).size;
 }
 
+/** Départements dont les ventes ne sont pas publiées (livre foncier d'Alsace-Moselle, Mayotte). */
+const NO_DVF = new Set(["57", "67", "68", "976"]);
+
+/**
+ * Une source en panne pendant l'ingestion laisserait une table vide, donc de fausses informations (« aucune société propriétaire »,
+ * « aucune vente ») : dans ce cas on s'arrête, et les données déjà publiées restent en place.
+ */
+async function checkComplete(db: Client) {
+  for (const t of ["parcelles", "pm_parcelles", "pm_locaux", "dpe", ...(NO_DVF.has(DEP) ? [] : ["dvf_mutations"])]) {
+    const [r] = await rows(db, `select exists(select 1 from ${t} where dep = '${DEP}') as ok`);
+    if (!Number(r?.ok)) throw new Error(`table ${t} vide pour ${DEP} : source indisponible, publication annulée`);
+  }
+}
+
 async function main() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
   const src = createClient({ url: `file:${SRC}` });
+  await checkComplete(src);
 
   // 1. Communes et poids estimés
-  const base = await rows(src, `select insee, count(*) n, min(lon) x0, min(lat) y0, max(lon) x1, max(lat) y1 from parcelles where dep = '${DEP}' and ${KEEP} group by insee`);
+  const base = await rows(src, `select insee, count(*) n, sum(${RICH}) rich, min(lon) x0, min(lat) y0, max(lon) x1, max(lat) y1 from parcelles where dep = '${DEP}' and lon is not null group by insee`);
   const by = async (sql: string) => new Map((await rows(src, sql)).map((r) => [String(r.insee), Number(r.n)]));
   const nBat = await by(`select insee, count(*) n from batiments where dep = '${DEP}' group by insee`);
   const nDvf = await by(`select insee, count(*) n from dvf_mutations where dep = '${DEP}' group by insee`);
   const nDpe = await by(`select insee, count(*) n from dpe where dep = '${DEP}' group by insee`);
   const nPermis = await by(`select insee, count(*) n from permis where dep = '${DEP}' group by insee`);
-  const nPm = await by(`select substr(idu,1,5) as insee, count(*) n from pm_parcelles where dep = '${DEP}' group by 1`);
+  const nPm = await by(`select insee, sum(n) n from (select substr(idu,1,5) as insee, count(*) n from pm_parcelles where dep = '${DEP}' group by 1 union all select substr(idu,1,5), count(*) from pm_locaux where dep = '${DEP}' group by 1) group by insee`);
   const communes: Commune[] = base.map((r) => {
     const insee = String(r.insee);
     const n = Number(r.n);
-    const w = n * BYTES.parcelle + (nBat.get(insee) ?? 0) * (BYTES.batiment + BYTES.bat_parcelle) + (nDvf.get(insee) ?? 0) * BYTES.dvf + (nDpe.get(insee) ?? 0) * BYTES.dpe + (nPm.get(insee) ?? 0) * BYTES.pm + (nPermis.get(insee) ?? 0) * BYTES.permis;
+    const rich = Number(r.rich);
+    const w = rich * BYTES.parcelle + (n - rich) * BYTES.terrain + (nBat.get(insee) ?? 0) * (BYTES.batiment + BYTES.bat_parcelle) + (nDvf.get(insee) ?? 0) * BYTES.dvf + (nDpe.get(insee) ?? 0) * BYTES.dpe + (nPm.get(insee) ?? 0) * BYTES.pm + (nPermis.get(insee) ?? 0) * BYTES.permis;
     return { insee, n, w, bbox: [Number(r.x0), Number(r.y0), Number(r.x1), Number(r.y1)] };
   });
   if (!communes.length) throw new Error(`aucune parcelle pour le département ${DEP} dans ${SRC}`);
@@ -103,7 +123,7 @@ async function main() {
     return { gid: String(z.gid), b };
   });
 
-  const manifest = { v: 1, dep: DEP, builtAt: new Date().toISOString(), shards: [] as Record<string, unknown>[] };
+  const manifest = { v: 1, dep: DEP, builtAt: new Date().toISOString(), shards: [] as Record<string, unknown>[], overview: undefined as unknown, overviewLand: undefined as unknown };
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i]!;
     const name = `${DEP}-${i}`;
@@ -123,7 +143,7 @@ async function main() {
       await db.execute({ sql: `insert into sz values ${inZ.slice(k, k + 500).map(() => "(?)").join(",")}`, args: inZ.slice(k, k + 500) });
     }
     const ex = async (sql: string) => { await db.execute(sql); };
-    await ex(`insert into parcelles select * from src.parcelles where insee in (select insee from sc) and ${KEEP}`);
+    await ex(`insert into parcelles select * from src.parcelles where insee in (select insee from sc)`);
     await ex("insert into idx_parcelles select * from src.idx_parcelles where id in (select idu from parcelles)");
     await ex("insert into bat_parcelle select * from src.bat_parcelle where idu in (select idu from parcelles)");
     // Un bâtiment n'est stocké que dans le morceau de sa plus petite parcelle (pas de doublon quand plusieurs morceaux sont lus ensemble)
@@ -140,6 +160,7 @@ async function main() {
     await ex("insert into rnic_copros select * from src.rnic_copros where insee in (select insee from sc)");
     await ex("insert into rnic_parcelles select * from src.rnic_parcelles where numero in (select numero from rnic_copros)");
     await ex("insert into pm_parcelles select * from src.pm_parcelles where idu in (select idu from parcelles)");
+    await ex("insert into pm_locaux select * from src.pm_locaux where idu in (select idu from parcelles)");
     await ex("insert into loyers_communes select * from src.loyers_communes where insee in (select insee from sc)");
     await ex("insert into vacance_communes select * from src.vacance_communes where insee in (select insee from sc)");
     await db.executeMultiple(DATA_INDEXES);
@@ -154,6 +175,11 @@ async function main() {
     manifest.shards.push({ id: i, file: `${name}.db.br`, raw, size, bbox: bb, communes: g.map((c) => ({ insee: c.insee, bbox: c.bbox, n: c.n })) });
     console.log(`  ${name}: ${g.length} communes, ${(raw / 1e6).toFixed(0)} Mo → ${(size / 1e6).toFixed(1)} Mo`);
   }
+  // 3. Vue large : un fichier pour les parcelles riches (toujours lu), un pour les terrains nus (lu seulement si un filtre peut les concerner)
+  const ovFile = `overview-${DEP}.db.br`, landFile = `overview-${DEP}-terrains.db.br`;
+  manifest.overview = { file: ovFile, ...(await buildOverview([SRC], `${OUT}/${ovFile}`, RICH, DEP)) };
+  manifest.overviewLand = { file: landFile, ...(await buildLandOverview([SRC], `${OUT}/${landFile}`, `not ${RICH}`, DEP)) };
+  console.log("  vue large :", JSON.stringify(manifest.overview), JSON.stringify(manifest.overviewLand));
   writeFileSync(`${OUT}/manifest-${DEP}.json`, JSON.stringify(manifest));
   rmSync(WORK, { recursive: true, force: true });
   src.close();

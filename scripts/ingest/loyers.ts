@@ -9,16 +9,29 @@ const FILES: { type: "appartement" | "appartement_t1_t2" | "appartement_t3_plus"
   { type: "appartement_t3_plus", match: /appartement de 3 pi/i },
   { type: "maison", match: /^Indicateurs de loyer maison$/i },
 ];
-const SLUG = "carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2025";
+const slug = (year: number) => `carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-${year}`;
 
-/** Carte des loyers 2025 (Latin-1, séparateur `;`, décimale `,`). Données nationales, filtrées par département. */
+/** Dernière édition publiée (une par an, en décembre) : année en cours, sinon la précédente. */
+async function latestYear(): Promise<number> {
+  const now = new Date().getFullYear();
+  for (const y of [now, now - 1, now - 2]) {
+    const r = await fetch(`https://www.data.gouv.fr/api/1/datasets/${slug(y)}/`).catch(() => null);
+    if (!r?.ok) continue;
+    const titles = ((await r.json()) as { resources: { title: string; format: string }[] }).resources;
+    if (FILES.every((f) => titles.some((t) => f.match.test(t.title) && t.format === "csv"))) return y;
+  }
+  throw new Error("carte des loyers introuvable");
+}
+
+/** Carte des loyers, dernière édition (Latin-1, séparateur `;`, décimale `,`). Données nationales, filtrées par département. */
 export async function ingestLoyers(dep: string) {
   return trackRun("loyers", dep, async () => {
     const sql = db();
     let total = 0;
-    await sql`delete from loyers_communes where annee = 2025 and insee like ${dep + "%"}`;
+    const year = await latestYear();
+    await sql`delete from loyers_communes where insee like ${dep + "%"}`;
     for (const f of FILES) {
-      const r = await resolveResource(SLUG, (x) => f.match.test(x.title) && x.format === "csv");
+      const r = await resolveResource(slug(year), (x) => f.match.test(x.title) && x.format === "csv");
       const res = await fetch(r.url);
       if (!res.ok || !res.body) throw new Error(`loyers ${f.type}: HTTP ${res.status}`);
       await copyCsvToStaging(sql, "stg_loyers", Readable.fromWeb(res.body as never), {
@@ -27,7 +40,7 @@ export async function ingestLoyers(dep: string) {
       });
       await sql.unsafe(
         `insert into loyers_communes (insee, type_bien, loyer_m2, loyer_m2_min, loyer_m2_max, fiabilite, annee)
-         select "INSEE_C", $1, replace("loypredm2", ',', '.')::numeric, replace("lwr.IPm2", ',', '.')::numeric, replace("upr.IPm2", ',', '.')::numeric, "TYPPRED", 2025
+         select "INSEE_C", $1, replace("loypredm2", ',', '.')::numeric, replace("lwr.IPm2", ',', '.')::numeric, replace("upr.IPm2", ',', '.')::numeric, "TYPPRED", ${year}
          from stg_loyers where "loypredm2" <> '' on conflict do nothing`,
         [f.type],
       );
@@ -35,7 +48,7 @@ export async function ingestLoyers(dep: string) {
       total += Number(n);
     }
     await sql`drop table if exists stg_loyers`;
-    return { rows: total, sourceRef: "carte des loyers 2025" };
+    return { rows: total, sourceRef: `carte des loyers ${year}` };
   });
 }
 

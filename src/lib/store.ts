@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { MODULES, type ModuleId } from "@/config/modules";
 import type { Filters } from "@/lib/filters";
-import { PARCEL_COLOR_GROUP } from "@/config/layers";
+import type { ThemeId } from "@/config/layers";
 import type { SortKey } from "@/lib/server/search-types";
 
 export type Basemap = "plan" | "satellite" | "cadastre";
@@ -22,9 +22,8 @@ interface FlyTarget {
   nonce: number;
 }
 
-export type DvfColor = "prix" | "anciennete";
 export type DrawMode = "polygon" | "circle" | "isochrone" | null;
-export type LeftTab = "calques" | "filtres" | "resultats";
+export type LeftTab = "filtres" | "carte" | "resultats";
 export interface Viewport {
   bbox: [number, number, number, number];
   zoom: number;
@@ -33,7 +32,8 @@ export interface Viewport {
 interface UiState {
   module: ModuleId;
   filters: Filters;
-  dvfColor: DvfColor;
+  /** Ce qui colore la carte. */
+  theme: ThemeId;
   zone: GeoJSON.Polygon | null;
   drawMode: DrawMode;
   iso: { mode: "pedestrian" | "car"; minutes: number };
@@ -53,7 +53,7 @@ interface UiState {
   setResultOpacity: (o: number) => void;
   setModule: (m: ModuleId) => void;
   setFilters: (f: Filters) => void;
-  setDvfColor: (c: DvfColor) => void;
+  setTheme: (t: ThemeId) => void;
   setZone: (z: GeoJSON.Polygon | null) => void;
   setDrawMode: (m: DrawMode) => void;
   setIso: (i: { mode: "pedestrian" | "car"; minutes: number }) => void;
@@ -75,13 +75,13 @@ const layersFor = (m: ModuleId) => Object.fromEntries(MODULES[m].defaultLayers.m
 export const useUi = create<UiState>((set) => ({
   module: "habitation",
   filters: {},
-  dvfColor: "prix",
+  theme: MODULES.habitation.theme,
   zone: null,
   drawMode: null,
   iso: { mode: "pedestrian", minutes: 10 },
   viewport: null,
   sort: "score",
-  leftTab: "calques",
+  leftTab: "filtres",
   finishNonce: 0,
   leftOpen: true,
   sectors: [],
@@ -92,9 +92,9 @@ export const useUi = create<UiState>((set) => ({
   paletteOpen: false,
   resultOpacity: 1,
   setResultOpacity: (o) => set({ resultOpacity: Math.min(1, Math.max(0.1, o)) }),
-  setModule: (module) => set({ module, layers: layersFor(module) }),
+  setModule: (module) => set({ module, layers: layersFor(module), theme: MODULES[module].theme }),
   setFilters: (filters) => set({ filters }),
-  setDvfColor: (dvfColor) => set({ dvfColor }),
+  setTheme: (theme) => set({ theme }),
   setZone: (zone) => set((s) => ({ zone, drawMode: null, leftTab: zone ? "resultats" : s.leftTab })),
   setDrawMode: (drawMode) => set({ drawMode }),
   setIso: (iso) => set({ iso }),
@@ -105,14 +105,7 @@ export const useUi = create<UiState>((set) => ({
   setSectors: (sectors) => set({ sectors }),
   toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
   setBasemap: (basemap) => set({ basemap }),
-  toggleLayer: (id) =>
-    set((s) => {
-      const on = !s.layers[id];
-      const next = { ...s.layers, [id]: on };
-      // Les calques qui colorent les parcelles sont exclusifs (un seul à la fois).
-      if (on && PARCEL_COLOR_GROUP.includes(id)) for (const o of PARCEL_COLOR_GROUP) if (o !== id) next[o] = false;
-      return { layers: next };
-    }),
+  toggleLayer: (id) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
   select: (selected) => set({ selected }),
   fly: (lng, lat, zoom = 17) => set({ flyTo: { lng, lat, zoom, nonce: Date.now() } }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),

@@ -5,10 +5,11 @@ import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useUi } from "@/lib/store";
+import { THEMES } from "@/config/layers";
 import { MODULE_LIST } from "@/config/modules";
 
 export function CommandPalette() {
-  const { paletteOpen, setPaletteOpen, setModule, setBasemap, select, selected } = useUi();
+  const { paletteOpen, setPaletteOpen, setModule, setBasemap, setTheme: setMapTheme, select, selected } = useUi();
   const { setTheme } = useTheme();
   const router = useRouter();
 
@@ -46,8 +47,9 @@ export function CommandPalette() {
             ))}
           </Command.Group>
           <Command.Group heading="Affichage" className="text-xs text-muted-foreground [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1">
-            <Command.Item className={item} onSelect={run(() => setBasemap("plan"))}>Fond : Plan IGN</Command.Item>
+            <Command.Item className={item} onSelect={run(() => setBasemap("plan"))}>Fond : Plan</Command.Item>
             <Command.Item className={item} onSelect={run(() => setBasemap("satellite"))}>Fond : Satellite</Command.Item>
+            {THEMES.map((t) => <Command.Item key={t.id} className={item} onSelect={run(() => setMapTheme(t.id))}>Couleurs de la carte : {t.label}</Command.Item>)}
             <Command.Item className={item} onSelect={run(() => setTheme("dark"))}>Thème sombre</Command.Item>
             <Command.Item className={item} onSelect={run(() => setTheme("light"))}>Thème clair</Command.Item>
           </Command.Group>

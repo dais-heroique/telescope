@@ -84,6 +84,12 @@ export interface OwnerEntity {
   denomination: string | null;
   forme: string | null;
   groupe: string | null;
+  /** À quel titre la société est inscrite : propriétaire, usufruitier, exploitant (bail long) ou gestionnaire. */
+  role: "proprietaire" | "usufruitier" | "exploitant" | "gestionnaire";
+  droit: string;
+  /** « parcelle » = inscrite pour la parcelle ; « locaux » = seulement pour des lots ou locaux de l'immeuble. */
+  scope: "parcelle" | "locaux";
+  locaux: number | null;
   etat?: string | null;
   creation?: string | null;
   fermeture?: string | null;
@@ -94,10 +100,14 @@ export interface OwnerEntity {
 }
 
 export interface OwnerReport {
-  type: "personne_morale" | "particulier" | "inconnu";
+  type: "personne_morale" | "etat" | "copropriete" | "particulier" | "inconnu";
   entities: OwnerEntity[];
   copro: { numero: string; nom: string | null; lots: number | null } | null;
   publicOwner: boolean;
+  /** Date de situation du fichier des propriétaires. */
+  asOf: string | null;
+  /** Mise en garde (vente plus récente que le fichier). */
+  warning: string | null;
   courrier: { destinataire: string; adresse: string };
   note: string;
 }
@@ -133,6 +143,10 @@ export interface Synthese {
 }
 
 export interface Occupant {
+  /** Sur la parcelle (ou à la même adresse) ; sinon établissement voisin. */
+  onSite: boolean;
+  /** Entreprise individuelle : le nom de la personne n'est pas affiché. */
+  individual: boolean;
   siren: string;
   siret: string;
   name: string;
@@ -143,6 +157,9 @@ export interface Occupant {
   isSiege: boolean;
 }
 export interface BusinessReport {
+  /** Annuaire des entreprises injoignable : l'absence d'occupant ne veut alors rien dire. */
+  available: boolean;
+  source: string;
   occupants: Occupant[];
   dpeTertiaire: { numero: string; date: string | null; etiquette: string; secteur: string | null; surface: number | null; adresse: string | null }[];
   radius: number;

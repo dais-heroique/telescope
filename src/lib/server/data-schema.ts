@@ -53,7 +53,8 @@ create table if not exists rnic_copros (
 );
 create table if not exists rnic_parcelles (numero text not null, idu text not null, dep text not null, primary key (numero, idu));
 
-create table if not exists pm_parcelles (idu text not null, siren text not null, dep text not null, denomination text, forme_juridique text, groupe_personne text, millesime integer, primary key (idu, siren));
+create table if not exists pm_parcelles (idu text not null, siren text not null, dep text not null, denomination text, forme_juridique text, groupe_personne text, millesime integer, droit text, primary key (idu, siren));
+create table if not exists pm_locaux (idu text not null, siren text not null, dep text not null, denomination text, forme_juridique text, groupe_personne text, millesime integer, droit text, nb integer, primary key (idu, siren));
 
 create table if not exists loyers_communes (insee text not null, type_bien text not null, loyer_m2 real, loyer_m2_min real, loyer_m2_max real, fiabilite text, annee integer not null, primary key (insee, type_bien, annee));
 create table if not exists vacance_communes (insee text primary key, annee integer, logements_total integer, logements_vacants integer, taux_vacance real);

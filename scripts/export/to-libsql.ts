@@ -188,7 +188,9 @@ const steps: Record<string, () => Promise<void>> = {
 
   async pm() {
     await lib.execute({ sql: "delete from pm_parcelles where dep = ?", args: [dep] });
-    await copy("pm_parcelles", pg.unsafe(`select idu, siren, dep, denomination, forme_juridique, groupe_personne, millesime from pm_parcelles where dep = '${dep}'`), ["idu", "siren", "dep", "denomination", "forme_juridique", "groupe_personne", "millesime"], (r) => ({ values: [r.idu, r.siren, r.dep, r.denomination, r.forme_juridique, r.groupe_personne, num(r.millesime)] as InValue[] }));
+    await copy("pm_parcelles", pg.unsafe(`select idu, siren, dep, denomination, forme_juridique, groupe_personne, millesime, droit from pm_parcelles where dep = '${dep}'`), ["idu", "siren", "dep", "denomination", "forme_juridique", "groupe_personne", "millesime", "droit"], (r) => ({ values: [r.idu, r.siren, r.dep, r.denomination, r.forme_juridique, r.groupe_personne, num(r.millesime), r.droit] as InValue[] }));
+    await lib.execute({ sql: "delete from pm_locaux where dep = ?", args: [dep] });
+    await copy("pm_locaux", pg.unsafe(`select idu, siren, dep, denomination, forme_juridique, groupe_personne, millesime, droit, nb from pm_locaux where dep = '${dep}'`), ["idu", "siren", "dep", "denomination", "forme_juridique", "groupe_personne", "millesime", "droit", "nb"], (r) => ({ values: [r.idu, r.siren, r.dep, r.denomination, r.forme_juridique, r.groupe_personne, num(r.millesime), r.droit, num(r.nb)] as InValue[] }));
   },
 
   async communal() {

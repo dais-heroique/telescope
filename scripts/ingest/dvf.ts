@@ -1,4 +1,6 @@
 import { createReadStream } from "node:fs";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
 import { cachePath, download } from "./lib/download";
 import { copyCsvToStaging } from "./lib/copy";
@@ -19,23 +21,48 @@ function years(): number[] {
   return out;
 }
 
-/** Fichier département (rapide) ; repli sur le fichier national `full-{année}.csv.gz` filtré. */
+/**
+ * Fichier national de l'année publié sur data.gouv.fr (toujours la dernière livraison), filtré sur le département.
+ * L'ancien dossier par département (files.data.gouv.fr/geo-dvf/latest) est archivé : il est resté à la livraison d'avril 2026
+ * et ne sert plus que de secours.
+ */
 async function fetchYear(dep: string, year: number): Promise<{ file: string; national: boolean } | null> {
-  const dest = cachePath(dep, `dvf-${year}.csv.gz`);
   try {
-    await download(`https://files.data.gouv.fr/geo-dvf/latest/csv/${year}/departements/${dep}.csv.gz`, dest, { retries: 2 });
-    return { file: dest, national: false };
-  } catch {
+    const r = await resolveResource("demandes-de-valeurs-foncieres-geolocalisees", (x) => new RegExp(`^DVF ${year}\\b`).test(x.title) && x.format.includes("csv"));
+    const natDest = cachePath("national", `dvf-full-${year}.csv.gz`);
+    await download(r.url, natDest);
+    return { file: natDest, national: true };
+  } catch (first) {
+    console.warn(`  DVF ${year} : fichier national indisponible (${first instanceof Error ? first.message : first}), essai de l'archive`);
     try {
-      const r = await resolveResource("demandes-de-valeurs-foncieres-geolocalisees", (x) => new RegExp(`^DVF ${year}\\b`).test(x.title) && x.format.includes("csv"));
-      const natDest = cachePath("national", `dvf-full-${year}.csv.gz`);
-      await download(r.url, natDest);
-      return { file: natDest, national: true };
+      const dest = cachePath(dep, `dvf-${year}.csv.gz`);
+      await download(`https://files.data.gouv.fr/geo-dvf/latest/csv/${year}/departements/${dep}.csv.gz`, dest, { retries: 2 });
+      return { file: dest, national: false };
     } catch (e) {
       console.warn(`  DVF ${year} indisponible (${e instanceof Error ? e.message : e}) — ignoré`);
       return null;
     }
   }
+}
+
+/** Pré-filtre rapide : ne transmet au lecteur CSV que l'en-tête et les lignes qui mentionnent le département. */
+function depLines(file: string, dep: string): Readable {
+  async function* gen() {
+    const gz = createReadStream(file).pipe(createGunzip());
+    let header = true;
+    let buf: string[] = [];
+    let failed: Error | null = null;
+    gz.on("error", (e) => { failed = e; });
+    for await (const l of createInterface({ input: gz, crlfDelay: Infinity })) {
+      if (!header && !l.includes(`,${dep},`)) continue;
+      header = false;
+      buf.push(l);
+      if (buf.length >= 2000) { yield buf.join("\n") + "\n"; buf = []; }
+    }
+    if (failed) throw failed; // archive tronquée ou illisible : on ne garde pas un fichier partiel en silence
+    if (buf.length) yield buf.join("\n") + "\n";
+  }
+  return Readable.from(gen(), { objectMode: false });
 }
 
 export async function ingestDvf(dep: string) {
@@ -47,7 +74,7 @@ export async function ingestDvf(dep: string) {
     for (const y of years()) {
       const src = await fetchYear(dep, y);
       if (!src) continue;
-      const n = await copyCsvToStaging(sql, "stg_dvf", createReadStream(src.file).pipe(createGunzip()), {
+      const n = await copyCsvToStaging(sql, "stg_dvf", src.national ? depLines(src.file, dep) : createReadStream(src.file).pipe(createGunzip()), {
         select: COLS,
         append: !first,
         filter: src.national ? (r) => r.code_departement === dep : undefined,

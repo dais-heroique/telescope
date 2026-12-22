@@ -1,5 +1,6 @@
 import { addressKey, renderTemplate, type LetterVars } from "@/lib/mail/render";
 import { cached, fetchJson, soft } from "./cache";
+import { getCompany } from "./entreprises";
 import { appQuery, appQueryOne, run } from "./db";
 
 export interface AgencySettings {
@@ -57,8 +58,7 @@ async function fullAddress(r: ParcelOwnerRow): Promise<{ label: string; commune:
 }
 
 async function companyAddress(siren: string): Promise<string | null> {
-  const j = await soft(cached(`entreprise:${siren}`, 7 * 86400, () => fetchJson<{ results: { siren: string; siege: { adresse: string | null } }[] }>(`https://recherche-entreprises.api.gouv.fr/search?q=${siren}&per_page=1`)));
-  return j?.results.find((x) => x.siren === siren)?.siege?.adresse ?? null;
+  return (await getCompany(siren))?.siege ?? null;
 }
 
 /** Concurrence limitée (APIs publiques : ~7 req/s). */

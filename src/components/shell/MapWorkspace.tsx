@@ -11,6 +11,7 @@ import { LeftPanel } from "./LeftPanel";
 import { RightPanel } from "./RightPanel";
 import { CommandPalette } from "./CommandPalette";
 import { DrawToolbar } from "@/components/map/DrawToolbar";
+import { MapLegend } from "@/components/map/MapLegend";
 import { ZoomHint } from "@/components/map/ZoomHint";
 
 // MapLibre accède à window/WebGL : rendu client uniquement.
@@ -96,6 +97,7 @@ export function MapWorkspace() {
           <MapView />
           <DrawToolbar />
           <ZoomHint />
+          <MapLegend />
           <RightPanel />
         </main>
       </div>

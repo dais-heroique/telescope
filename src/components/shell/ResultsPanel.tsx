@@ -14,6 +14,8 @@ import { EXPORT_COLUMNS } from "@/lib/export-columns";
 import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
 import type { ListRow } from "@/lib/server/search";
 import { SORT_LABELS, type SortKey } from "@/lib/server/search-types";
+import { DATA_ZOOM } from "@/config/layers";
+import { encodeFilters, USAGE_LABELS } from "@/lib/filters";
 import { useUi } from "@/lib/store";
 
 interface Res { rows: ListRow[]; total: number; truncated: boolean; tooWide: boolean }
@@ -22,7 +24,7 @@ interface Res { rows: ListRow[]; total: number; truncated: boolean; tooWide: boo
 export function useSearchScope() {
   const { filters, zone, viewport, sort } = useUi();
   const bbox = viewport ? (viewport.bbox.map((v) => Math.round(v * 2000) / 2000) as [number, number, number, number]) : null;
-  const scope = zone ? { polygon: zone } : bbox && (viewport?.zoom ?? 0) >= 13 ? { bbox } : null;
+  const scope = zone ? { polygon: zone } : bbox && (viewport?.zoom ?? 0) >= LIST_ZOOM ? { bbox } : null;
   return { scope, body: scope ? { filters, sort, ...scope } : null, zone, filters };
 }
 
@@ -86,9 +88,37 @@ export function useSearchResults() {
   return { query, body, scope, zone };
 }
 
+/** Zoom à partir duquel la vue peut être listée bien par bien. */
+const LIST_ZOOM = 13;
+
+/** Nombre de biens trouvés dans la vue (ou la zone dessinée), y compris de loin ; phrase prête à afficher. */
+export function useMatchCount(): { text: string; loading: boolean } {
+  const { query, scope } = useSearchResults();
+  const { filters, zone, viewport } = useUi();
+  const bbox = viewport?.bbox.map((v) => v.toFixed(3)).join(",");
+  const f = encodeFilters(filters);
+  const wide = useQuery({
+    queryKey: ["compte", bbox, f],
+    enabled: !zone && !!bbox && !!f && (viewport?.zoom ?? 0) >= DATA_ZOOM,
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const r = await fetch(`/api/compte?bbox=${bbox}&f=${f}`);
+      if (!r.ok) throw new Error("comptage impossible");
+      return ((await r.json()) as { total: number | null }).total;
+    },
+  });
+  const where = zone ? "dans la zone dessinée" : "dans la vue";
+  const say = (n: number, more = false) => (n === 0 ? `Aucun bien ${where}` : `${n.toLocaleString("fr-FR")}${more ? " ou plus" : ""} bien${n > 1 ? "s" : ""} ${where}`);
+  const loading = wide.isFetching || (!!scope && query.isFetching);
+  if (!zone && typeof wide.data === "number") return { text: say(wide.data), loading };
+  if (scope && query.data && !query.data.tooWide) return { text: say(query.data.total, query.data.truncated), loading };
+  return { text: loading ? "Recherche en cours…" : "Rapprochez-vous pour compter les biens", loading };
+}
+
 export function ResultsPanel() {
   const { query: q, body, zone } = useSearchResults();
-  const { sort, setSort, select, fly, module } = useUi();
+  const { sort, setSort, select, fly, module, viewport, filters } = useUi();
+  const count = useMatchCount();
   const [clusters, setClusters] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [mailing, setMailing] = useState(false);
@@ -97,13 +127,20 @@ export function ResultsPanel() {
   const rows = q.data?.rows ?? [];
   const virt = useVirtualizer({ count: rows.length, getScrollElement: () => parent.current, estimateSize: () => 74, overscan: 8 });
 
-  if (!body) return <p className="rounded-md bg-muted p-3 text-xs text-muted-foreground">Zoomez sur la carte (niveau 13+) ou dessinez une zone (polygone, cercle, isochrone) pour lister les biens correspondant à vos filtres.</p>;
+  if (!body)
+    return (
+      <div className="space-y-2 rounded-lg bg-muted p-3 text-xs">
+        {Object.keys(filters).length > 0 && <p className="text-sm font-semibold">{count.text}</p>}
+        <p>Pour avoir la liste détaillée, rapprochez-vous d&apos;un quartier ou dessinez une zone sur la carte.</p>
+        <Button size="sm" onClick={() => viewport && fly((viewport.bbox[0] + viewport.bbox[2]) / 2, (viewport.bbox[1] + viewport.bbox[3]) / 2, LIST_ZOOM + 0.6)}>Se rapprocher ici</Button>
+      </div>
+    );
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs">
           {q.isFetching ? <Loader2 className="inline size-3 animate-spin" /> : null}{" "}
-          {q.data?.tooWide ? "Zone trop large" : <><strong>{q.data?.total ?? 0}</strong>{q.data?.truncated ? "+" : ""} bien(s){zone ? " dans la zone" : " dans la vue"}</>}
+          {q.data?.tooWide ? "Zone trop large : rapprochez-vous un peu" : <><strong>{q.data?.total ?? 0}</strong>{q.data?.truncated ? "+" : ""} bien(s){zone ? " dans la zone" : " dans la vue"}</>}
         </p>
         <div className="flex gap-1">
           <Button size="sm" variant="outline" onClick={() => setMailing(true)} disabled={!q.data?.total} title="Courriers aux propriétaires (500 max)"><Mail /> Courriers</Button>
@@ -140,7 +177,7 @@ export function ResultsPanel() {
                 </span>
                 <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
                   <span>{fmtM2(r.contenance)}</span>
-                  {r.usage_principal && <span>{r.usage_principal}</span>}
+                  {r.usage_principal && <span>{USAGE_LABELS[r.usage_principal] ?? r.usage_principal}</span>}
                   {r.dpe_latest && <DpeChip label={r.dpe_latest} />}
                   {r.last_sale_date && <span>{fmtDate(r.last_sale_date)} · {fmtEur(r.last_sale_price)}</span>}
                 </span>

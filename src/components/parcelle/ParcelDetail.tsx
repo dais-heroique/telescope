@@ -13,7 +13,7 @@ import { crm, useCrmMutation, useLeadByIdu, useUsers } from "@/components/crm/ho
 import { STAGES } from "@/lib/crm/types";
 import { aerialBBox, aerialUrl, projectRings } from "@/lib/parcelle/geo";
 import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
-import type { Building, BusinessReport, EnergyReport, EnvReport, OwnerReport, ParcelBase, RentReport, RiskReport, SalesReport, Synthese, UrbanReport } from "@/lib/parcelle/types";
+import type { Building, BusinessReport, EnergyReport, EnvReport, Occupant, OwnerEntity, OwnerReport, ParcelBase, RentReport, RiskReport, SalesReport, Synthese, UrbanReport } from "@/lib/parcelle/types";
 
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
@@ -278,33 +278,52 @@ function PermisList({ rows }: { rows: { id: string; type: string | null; kind: s
 }
 
 // ───────────────────────── Propriétaire ─────────────────────────
-function ProprietaireTab({ base }: { base: ParcelBase }) {
+function EntityCard({ e }: { e: OwnerEntity }) {
+  const siren = /^\d{9}$/.test(e.siren);
+  return (
+    <div className="space-y-1 rounded-lg border p-3 text-xs">
+      <p className="text-sm font-semibold">{e.denomination ?? e.siren}</p>
+      <p className="font-medium text-muted-foreground">{e.droit}{e.scope === "locaux" ? ` · ${e.locaux ?? 1} local ou logement dans l'immeuble` : ""}</p>
+      <dl>
+        {siren && <Row k="SIREN" v={<a className="underline" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${e.siren}`} target="_blank" rel="noreferrer">{e.siren}</a>} />}
+        {e.forme && <Row k="Forme juridique" v={e.forme} />}
+        {e.etat && <Row k="Statut" v={`${e.etat}${e.fermeture ? ` (${fmtDate(e.fermeture)})` : ""}`} />}
+        {e.creation && <Row k="Création" v={fmtDate(e.creation)} />}
+        {e.siege && <Row k="Siège" v={e.siege} />}
+      </dl>
+      {e.dirigeants && e.dirigeants.length > 0 && <div><p className="mt-1 font-medium">Dirigeants (registre des entreprises)</p><ul>{e.dirigeants.map((d, i) => <li key={i}>{d.nom}{d.qualite ? ` — ${d.qualite}` : ""}</li>)}</ul></div>}
+      {e.annonces && e.annonces.length > 0 && <div><p className="mt-1 font-medium">Annonces légales (BODACC)</p><ul>{e.annonces.map((a, i) => <li key={i}>{fmtDate(a.date)} · {a.famille} · {a.type}</li>)}</ul></div>}
+    </div>
+  );
+}
+
+const OWNER_TITLE: Record<OwnerReport["type"], string> = {
+  personne_morale: "Société ou organisme", etat: "L'État", copropriete: "Copropriété : plusieurs propriétaires", particulier: "Propriétaire privé (nom non public)", inconnu: "Propriétaire non indiqué",
+};
+
+function ProprietaireTab({ base, onOccupants }: { base: ParcelBase; onOccupants: () => void }) {
   const q = useSection<OwnerReport>(base.idu, "proprietaire");
   const [mail, setMail] = useState(false);
+  const pick = (scope: OwnerEntity["scope"], ...roles: OwnerEntity["role"][]) => q.data?.entities.filter((e) => e.scope === scope && roles.includes(e.role)) ?? [];
+  const owners = pick("parcelle", "proprietaire"), units = pick("locaux", "proprietaire", "usufruitier");
+  const users = [...pick("parcelle", "usufruitier", "exploitant"), ...pick("locaux", "exploitant")];
+  const managers = [...pick("parcelle", "gestionnaire"), ...pick("locaux", "gestionnaire")];
   return (
     <State q={q}>
       {q.data && (
-        <div className="space-y-3 text-sm">
-          <p className="flex items-center gap-2 font-medium">
-            {q.data.type === "personne_morale" ? "Personne morale" : q.data.type === "particulier" ? "Propriétaire particulier" : "Propriétaire non identifié"}
-            {q.data.publicOwner && <Badge variant="secondary">public</Badge>}
-          </p>
-          <p className="text-xs text-muted-foreground">{q.data.note}</p>
-          {q.data.copro && <div className="rounded-lg border p-3 text-xs"><p className="font-medium">Copropriété immatriculée (RNIC)</p><p>{q.data.copro.nom ?? q.data.copro.numero} · {q.data.copro.lots ?? "?"} lots</p></div>}
-          {q.data.entities.map((e) => (
-            <div key={e.siren} className="space-y-1 rounded-lg border p-3 text-xs">
-              <p className="text-sm font-semibold">{e.denomination}</p>
-              <dl>
-                <Row k="SIREN" v={<a className="underline" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${e.siren}`} target="_blank" rel="noreferrer">{e.siren}</a>} />
-                <Row k="Forme juridique" v={e.forme ?? "—"} />
-                <Row k="Statut" v={e.etat ? `${e.etat}${e.fermeture ? ` (${fmtDate(e.fermeture)})` : ""}` : "—"} />
-                <Row k="Création" v={fmtDate(e.creation)} />
-                <Row k="Siège" v={e.siege ?? "—"} />
-              </dl>
-              {e.dirigeants && e.dirigeants.length > 0 && <div><p className="mt-1 font-medium">Dirigeants (RNE)</p><ul>{e.dirigeants.map((d, i) => <li key={i}>{d.nom}{d.qualite ? ` — ${d.qualite}` : ""}</li>)}</ul></div>}
-              {e.annonces && e.annonces.length > 0 && <div><p className="mt-1 font-medium">BODACC</p><ul>{e.annonces.map((a, i) => <li key={i}>{fmtDate(a.date)} · {a.famille} · {a.type}</li>)}</ul></div>}
-            </div>
-          ))}
+        <div className="space-y-4 text-sm">
+          <section className="space-y-2">
+            <h3 className="font-semibold">À qui ça appartient</h3>
+            <p className="flex items-center gap-2 font-medium">{OWNER_TITLE[q.data.type]}{q.data.publicOwner && <Badge variant="secondary">public</Badge>}</p>
+            <p className="text-xs text-muted-foreground">{q.data.note}</p>
+            {q.data.warning && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">{q.data.warning}</p>}
+            {q.data.copro && <div className="rounded-lg border p-3 text-xs"><p className="font-medium">Copropriété immatriculée</p><p>{q.data.copro.nom ?? q.data.copro.numero} · {q.data.copro.lots ?? "?"} lots</p></div>}
+            {owners.map((e) => <EntityCard key={e.siren} e={e} />)}
+          </section>
+          {units.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Sociétés propriétaires d&apos;une partie de l&apos;immeuble</h3>{units.map((e) => <EntityCard key={e.siren} e={e} />)}</section>}
+          {users.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Qui l&apos;exploite, sans en être pleinement propriétaire</h3>{users.map((e) => <EntityCard key={`${e.siren}${e.scope}`} e={e} />)}</section>}
+          {managers.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Qui le gère (ce n&apos;est pas le propriétaire)</h3>{managers.map((e) => <EntityCard key={`${e.siren}${e.scope}`} e={e} />)}</section>}
+          <p className="text-xs text-muted-foreground">{q.data.asOf && `Situation au ${q.data.asOf} (fichier officiel, publié une fois par an). `}Les commerces et entreprises installés ici peuvent être de simples locataires : <button type="button" className="font-medium underline" onClick={onOccupants}>voir les occupants</button>.</p>
           <div className="rounded-lg bg-muted p-3 text-xs"><p className="font-medium">Destinataire du courrier</p><p>{q.data.courrier.destinataire}</p><p>{q.data.courrier.adresse}</p>{base.mode === "imported" && <Button size="sm" className="mt-2" onClick={() => setMail(true)}>Générer le courrier</Button>}</div>
           {mail && <MailDialog scope={{ idus: [base.idu] }} onClose={() => setMail(false)} />}
         </div>
@@ -388,31 +407,40 @@ function EnvTab({ base }: { base: ParcelBase }) {
 }
 
 // ───────────────────────── Entreprise ─────────────────────────
-function EntrepriseTab({ base }: { base: ParcelBase }) {
+function OccupantList({ list }: { list: Occupant[] }) {
+  return (
+    <ul className="space-y-1.5">
+      {list.map((o) => (
+        <li key={o.siret} className="rounded-lg border p-2 text-xs">
+          <p className="font-medium">{o.name} {o.isSiege && <Badge variant="secondary">siège</Badge>}</p>
+          <p className="text-muted-foreground">{[o.adresse, o.naf && `activité ${o.naf}`, o.since && `depuis ${fmtDate(o.since)}`].filter(Boolean).join(" · ")}</p>
+          {!o.individual && <a className="underline" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${o.siren}`} target="_blank" rel="noreferrer">Fiche de l&apos;entreprise ({o.siren})</a>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EntrepriseTab({ base, onOwner }: { base: ParcelBase; onOwner: () => void }) {
   const q = useSection<BusinessReport>(base.idu, "entreprise");
+  const here = q.data?.occupants.filter((o) => o.onSite) ?? [], near = q.data?.occupants.filter((o) => !o.onSite) ?? [];
   return (
     <State q={q}>
       {q.data && (
         <div className="space-y-4 text-sm">
           <section>
-            <h3 className="mb-1 font-semibold">Occupants à proximité ({q.data.radius} m)</h3>
-            {q.data.occupants.length === 0 && <p className="text-xs text-muted-foreground">Aucun établissement actif trouvé (SIRENE).</p>}
-            <ul className="space-y-1.5">
-              {q.data.occupants.map((o) => (
-                <li key={o.siret} className="rounded-lg border p-2 text-xs">
-                  <p className="font-medium">{o.name} {o.isSiege && <Badge variant="secondary">siège</Badge>}</p>
-                  <p className="text-muted-foreground">{o.adresse} · NAF {o.naf ?? "?"}{o.effectif ? ` · effectif ${o.effectif}` : ""}{o.since ? ` · depuis ${fmtDate(o.since)}` : ""}</p>
-                  <a className="underline" href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${o.siren}`} target="_blank" rel="noreferrer">SIREN {o.siren}</a>
-                </li>
-              ))}
-            </ul>
+            <h3 className="mb-1 font-semibold">Entreprises installées ici</h3>
+            <p className="mb-2 text-xs text-muted-foreground">Ce sont les occupants, souvent locataires. Pour savoir à qui appartient le bien, <button type="button" className="font-medium underline" onClick={onOwner}>voir le propriétaire</button>.</p>
+            {!q.data.available ? <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">L&apos;annuaire officiel des entreprises ne répond pas pour le moment. Réessayez dans quelques minutes.</p>
+              : here.length === 0 ? <p className="text-xs">Aucune entreprise en activité déclarée sur cette parcelle.</p> : <OccupantList list={here} />}
           </section>
+          {near.length > 0 && <details><summary className="cursor-pointer font-semibold">Juste à côté ({near.length})</summary><div className="mt-2"><OccupantList list={near} /></div></details>}
           <section>
-            <h3 className="mb-1 font-semibold">DPE tertiaire</h3>
-            {q.data.dpeTertiaire.length === 0 && <p className="text-xs text-muted-foreground">Aucun DPE tertiaire rattaché.</p>}
+            <h3 className="mb-1 font-semibold">Énergie des locaux professionnels</h3>
+            {q.data.dpeTertiaire.length === 0 && <p className="text-xs text-muted-foreground">Aucun diagnostic connu.</p>}
             <ul className="space-y-1.5">{q.data.dpeTertiaire.map((d) => <li key={d.numero} className="flex items-center gap-2 rounded-lg border p-2 text-xs"><DpeChip label={d.etiquette} /><span>{d.secteur ?? "tertiaire"}{d.surface ? ` · ${Math.round(d.surface)} m²` : ""} · {fmtDate(d.date)}</span></li>)}</ul>
           </section>
-          <p className="text-xs text-muted-foreground">Transactions de locaux d&apos;activité : onglet Ventes → filtre « Locaux d&apos;activité ». Propriétaire : onglet Propriétaire (fichiers DGFiP des personnes morales).</p>
+          {q.data.available && <p className="text-xs text-muted-foreground">Source : {q.data.source}.</p>}
         </div>
       )}
     </State>
@@ -470,7 +498,7 @@ function NotesList({ leadId }: { leadId: string }) {
 }
 
 // ───────────────────────── Fiche ─────────────────────────
-const TABS = ["Synthèse", "Bâti", "Ventes", "Énergie", "Urbanisme", "Propriétaire", "Risques", "Loyers", "Environnement", "Entreprise", "CRM"] as const;
+const TABS = ["Synthèse", "Bâti", "Ventes", "Énergie", "Urbanisme", "Propriétaire", "Occupants", "Risques", "Loyers", "Environnement", "CRM"] as const;
 
 export function ParcelDetail({ idu, compact = false }: { idu: string; compact?: boolean }) {
   const base = useQuery({ queryKey: ["parcelle", idu, "base"], queryFn: () => getJson<ParcelBase>(`/api/parcelle/${idu}`) });
@@ -492,11 +520,11 @@ export function ParcelDetail({ idu, compact = false }: { idu: string; compact?: 
           <TabsContent value="Ventes">{tab === "Ventes" && <VentesTab base={b} />}</TabsContent>
           <TabsContent value="Énergie">{tab === "Énergie" && <EnergieTab base={b} />}</TabsContent>
           <TabsContent value="Urbanisme">{tab === "Urbanisme" && <UrbanismeTab base={b} />}</TabsContent>
-          <TabsContent value="Propriétaire">{tab === "Propriétaire" && <ProprietaireTab base={b} />}</TabsContent>
+          <TabsContent value="Propriétaire">{tab === "Propriétaire" && <ProprietaireTab base={b} onOccupants={() => setTab("Occupants")} />}</TabsContent>
           <TabsContent value="Risques">{tab === "Risques" && <RisquesTab base={b} />}</TabsContent>
           <TabsContent value="Loyers">{tab === "Loyers" && <LoyersTab base={b} />}</TabsContent>
           <TabsContent value="Environnement">{tab === "Environnement" && <EnvTab base={b} />}</TabsContent>
-          <TabsContent value="Entreprise">{tab === "Entreprise" && <EntrepriseTab base={b} />}</TabsContent>
+          <TabsContent value="Occupants">{tab === "Occupants" && <EntrepriseTab base={b} onOwner={() => setTab("Propriétaire")} />}</TabsContent>
           <TabsContent value="CRM">{tab === "CRM" && <CrmTab base={b} />}</TabsContent>
         </div>
       </Tabs>

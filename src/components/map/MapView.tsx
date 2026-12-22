@@ -3,11 +3,15 @@
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MlMap, MapGeoJSONFeature, MapLayerMouseEvent } from "maplibre-gl";
+import { DATA_ZOOM, PARCEL_ZOOM } from "@/config/layers";
 import { baseStyle } from "@/lib/map/styles";
+import { loadTile, TILE_SCHEME } from "@/lib/map/tile-protocol";
 import { addVigieLayers, setGeoJson, setVigieTiles, syncVigieLayers } from "@/lib/map/vigie-layers";
 import { circlePolygon, haversine } from "@/lib/parcelle/geo";
 import { encodeFilters } from "@/lib/filters";
 import { useUi } from "@/lib/store";
+
+maplibregl.addProtocol(TILE_SCHEME, loadTile);
 
 const START: [number, number] = [6.1294, 45.8992]; // Annecy : vue de départ à la toute première ouverture
 const VIEW_KEY = "vigie:view";
@@ -39,14 +43,28 @@ function popupContent(title: string, lines: string[]): HTMLElement {
 
 /** Types de zone du PLU (typezone) → libellé lisible. */
 function pluTypeName(t: string): string {
-  if (t === "U") return "Zone urbaine (U)";
-  if (t.startsWith("AU")) return `Zone à urbaniser (${t})`;
-  if (t.startsWith("A")) return `Zone agricole (${t})`;
-  if (t.startsWith("N")) return `Zone naturelle et forestière (${t})`;
+  if (t.startsWith("U")) return "Constructible (zone urbaine)";
+  if (t.startsWith("AU")) return "Futur constructible (zone à urbaniser)";
+  if (t.startsWith("A")) return "Agricole (constructions très limitées)";
+  if (t.startsWith("N")) return "Naturel (constructions très limitées)";
   return `Zone ${t}`;
 }
 
 const eur = (n: unknown) => (typeof n === "number" ? n.toLocaleString("fr-FR", { maximumFractionDigits: 0 }) + " €" : "—");
+
+/** Résumé d'un secteur de la mosaïque, selon ce que montre la carte. */
+function sectorText(p: Record<string, unknown>): { title: string; lines: string[] } {
+  const { filters, theme } = useUi.getState();
+  const n = Number(p.n ?? 0).toLocaleString("fr-FR");
+  if (Object.keys(filters).length) return { title: `${n} bien${Number(p.n) > 1 ? "s" : ""} trouvé${Number(p.n) > 1 ? "s" : ""} ici`, lines: ["Cliquez pour les voir un par un"] };
+  const none = "Pas assez de données dans ce secteur";
+  const title =
+    theme === "prix" ? (p.p ? `Prix médian : ${eur(p.p)}/m²` : none)
+    : theme === "score" ? (p.s !== undefined ? `Probabilité de vente moyenne : ${Math.round(Number(p.s))} / 100` : none)
+    : theme === "dpe" ? (p.d ? `Étiquette médiane : ${"ABCDEFG"[Number(p.d) - 1]}` : none)
+    : `Sociétés : ${p.soc} % · Public : ${p.pub} %`;
+  return { title, lines: [theme === "dpe" && p.fg !== undefined ? `${p.fg} % de logements F ou G` : "", "Cliquez pour voir les parcelles"].filter(Boolean) };
+}
 
 export default function MapView() {
   const container = useRef<HTMLDivElement>(null);
@@ -240,11 +258,24 @@ export default function MapView() {
         if (id) map.setFeatureState(pluState(id), { hover: true });
       }
       const p = f.properties;
-      const lines = [p.l ? String(p.l) : "", p.lg && p.lg !== p.l ? String(p.lg) : ""].filter(Boolean);
+      const lines = [p.l ? `Zone ${p.l}` : "", p.lg && p.lg !== p.l ? String(p.lg) : ""].filter(Boolean);
       pluTip.setLngLat(e.lngLat).setDOMContent(popupContent(pluTypeName(String(p.t ?? "?")), lines)).addTo(map);
     });
     map.on("mouseleave", "plu-fill", clearPlu);
-    for (const l of ["dvf-circles", "permis-circles", "copros-circles"]) {
+    // Mosaïque : ce que vaut le secteur sous la souris (la bulle du PLU a priorité si ses zones sont affichées)
+    const hexTip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, maxWidth: "260px" });
+    map.on("mousemove", "mosaique-fill", (e) => {
+      const f = e.features?.[0];
+      if (!f || useUi.getState().drawMode || pluId) return void hexTip.remove();
+      map.getCanvas().style.cursor = "pointer";
+      const t = sectorText(f.properties);
+      hexTip.setLngLat(e.lngLat).setDOMContent(popupContent(t.title, t.lines)).addTo(map);
+    });
+    map.on("mouseleave", "mosaique-fill", () => {
+      map.getCanvas().style.cursor = useUi.getState().drawMode ? "crosshair" : "";
+      hexTip.remove();
+    });
+    for (const l of ["dvf-circles", "permis-circles", "copros-circles", "dvf-groups", "permis-groups", "copros-groups"]) {
       map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
     }
@@ -252,6 +283,16 @@ export default function MapView() {
     // Clic : points d'intérêt d'abord (popup), sinon parcelle (fiche)
     map.on("click", (e) => {
       if (useUi.getState().drawMode) return void handleDrawClick(e as MapLayerMouseEvent);
+      // Vue large : un clic sur un groupe ou un secteur rapproche la carte
+      const groups = map.queryRenderedFeatures(e.point, { layers: ["dvf-groups", "permis-groups", "copros-groups"].filter((l) => map.getLayer(l)) });
+      if (groups.length) return void map.easeTo({ center: e.lngLat, zoom: Math.min(15.2, map.getZoom() + 2) });
+      if (map.getZoom() >= DATA_ZOOM && map.getZoom() < PARCEL_ZOOM) {
+        const hex = map.queryRenderedFeatures(e.point, { layers: ["mosaique-fill"].filter((l) => map.getLayer(l)) });
+        if (hex.length) {
+          hexTip.remove();
+          return void map.easeTo({ center: e.lngLat, zoom: 14.3, duration: 700 });
+        }
+      }
       const pointLayers = ["dvf-circles", "permis-circles", "copros-circles"].filter((l) => map.getLayer(l));
       const pts = map.queryRenderedFeatures(e.point, { layers: pointLayers });
       if (pts.length) {

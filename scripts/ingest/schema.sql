@@ -199,12 +199,19 @@ create table public.pm_parcelles (
   idu           text not null,
   siren         text not null,
   dep           text not null,
+  droit         text,                     -- code droit DGFiP : P propriétaire, U usufruitier, E emphytéote, G gestionnaire, S syndic…
   denomination  text,
   forme_juridique text,
   groupe_personne text,                   -- commune, État, SCI/société, HLM…
   millesime     integer,
   primary key (idu, siren)
 );
+-- Locaux (appartements, boutiques, bureaux…) détenus ou exploités par des personnes morales, regroupés par parcelle
+create table public.pm_locaux (
+  idu text not null, siren text not null, dep text not null, droit text, denomination text, forme_juridique text, groupe_personne text,
+  millesime integer, nb integer, primary key (idu, siren)
+);
+create index pm_locaux_dep_idx on public.pm_locaux (dep);
 create index pm_parcelles_siren_idx on public.pm_parcelles (siren);
 create index pm_parcelles_dep_idx on public.pm_parcelles (dep);
 

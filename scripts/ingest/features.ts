@@ -1,3 +1,4 @@
+import { OWNER_CODES } from "../../src/lib/parcelle/droits";
 import { DETECTION } from "../../config/scoring";
 import { db, trackRun } from "./lib/db";
 
@@ -40,15 +41,21 @@ export async function buildFeatures(dep: string) {
       from rnic_parcelles rp join rnic_copros c on c.numero = rp.numero where rp.dep = $1 group by rp.idu`);
     await q(`create index on t_copro (idu)`);
 
-    // ── Personnes morales : propriétaire « principal » = privé avant public, puis SIREN ──
+    // ── Personnes morales : seuls les vrais propriétaires (ni gestionnaire, ni syndic, ni locataire de longue durée) ;
+    //    propriétaire « principal » = pleine propriété d'abord, puis privé avant public, puis SIREN ──
     await q(`drop table if exists t_pm`);
     await q(`create temp table t_pm as
       select idu, count(distinct siren)::int as n,
-             (array_agg(siren order by (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as siren,
-             (array_agg(denomination order by (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as denomination,
-             (array_agg(forme_juridique order by (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as forme,
-             (array_agg(groupe_personne order by (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as groupe
-      from pm_parcelles where dep = $1 group by idu`);
+             (array_agg(siren order by (droit is distinct from 'P') asc, (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as siren,
+             (array_agg(denomination order by (droit is distinct from 'P') asc, (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as denomination,
+             (array_agg(forme_juridique order by (droit is distinct from 'P') asc, (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as forme,
+             (array_agg(groupe_personne order by (droit is distinct from 'P') asc, (groupe_personne is distinct from 'personnes morales non remarquables') asc, siren))[1] as groupe
+      from (
+        -- bien de l'État confié à un gestionnaire (code Z) : le propriétaire est l'État, pas le gestionnaire
+        select idu, droit, case when droit = 'Z' then 'ETAT' else siren end as siren, case when droit = 'Z' then 'État' else denomination end as denomination,
+               case when droit = 'Z' then null else forme_juridique end as forme_juridique, case when droit = 'Z' then 'État' else groupe_personne end as groupe_personne
+        from pm_parcelles where dep = $1 and (droit is null or droit = 'Z' or droit in (${OWNER_CODES.map((c) => `'${c}'`).join(",")}))
+      ) x group by idu`);
     await q(`create index on t_pm (idu)`);
 
     // ── Ventes (DVF) : on ne retient que les ventes (hors échanges, expropriations, adjudications) ──
@@ -247,7 +254,9 @@ async function detections(q: (text: string) => Promise<unknown>, dep: string) {
   // ── Monopropriété : un seul propriétaire, une société privée, pour tout l'immeuble ──
   await q(`update parcel_features f set is_monopropriete = coalesce(
       f.usage_principal = 'Résidentiel collectif' and coalesce(f.nb_logements, 0) >= ${D.monopropriete.minLogements} and not f.is_copro
-      and f.is_pm and f.pm_count = 1 and f.pm_groupe = 'personnes morales non remarquables', false)
+      and f.is_pm and f.pm_count = 1 and f.pm_groupe = 'personnes morales non remarquables'
+      -- aucun local de l'immeuble n'appartient à une autre société
+      and not exists (select 1 from pm_locaux l where l.idu = f.idu and l.siren <> f.pm_siren and l.droit in ('P', 'N')), false)
     where f.dep = $1`);
 
   for (const t of ["bati", "dc", "div"]) await q(`drop table if exists ${T(t)}`);

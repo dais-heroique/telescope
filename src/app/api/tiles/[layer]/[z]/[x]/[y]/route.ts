@@ -1,7 +1,9 @@
+import { gzipSync } from "node:zlib";
 import { NextResponse, type NextRequest } from "next/server";
 import { parseFilters } from "@/lib/filters";
-import { ScopeBusy, ScopeTooWide, tileBBox, withData } from "@/lib/server/shards";
-import { isExternalLayer, MIN_ZOOM, renderTile, TILE_LAYERS, type TileLayer } from "@/lib/server/tiles";
+import { landCanMatch } from "@/lib/server/overview";
+import { ScopeBusy, ScopeTooWide, tileBBox, withData, withOverview } from "@/lib/server/shards";
+import { isExternalLayer, isWide, MIN_ZOOM, renderTile, renderWideTile, TILE_LAYERS, type TileLayer } from "@/lib/server/tiles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,10 +28,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
     return NextResponse.json({ error: "filtres invalides" }, { status: 400 });
   }
   try {
-    const mvt = isExternalLayer(layer)
+    const l = layer as TileLayer;
+    const wide = isWide(l, zi) ? await withOverview(tileBBox(zi, xi, yi), landCanMatch(filters), async (files) => ({ mvt: await renderWideTile(files, l, zi, xi, yi, filters) })) : null;
+    // Département sans fichier de vue large : on se rabat sur les morceaux détaillés, aux zooms où ils suffisent
+    if (!wide && isWide(l, zi) && zi < 12) return new NextResponse(null, { status: 204, headers });
+    const mvt = wide ? wide.mvt : isExternalLayer(layer)
       ? await renderTile(layer as TileLayer, zi, xi, yi, filters)
       : await withData({ bbox: tileBBox(zi, xi, yi) }, () => renderTile(layer as TileLayer, zi, xi, yi, filters));
     if (!mvt || mvt.length === 0) return new NextResponse(null, { status: 204, headers });
+    // `gz=1` : tuile compressée, décompressée par la carte (voir src/lib/map/tile-protocol.ts)
+    if (req.nextUrl.searchParams.get("gz")) return new Response(new Uint8Array(gzipSync(mvt, { level: 5 })), { headers: { ...headers, "Content-Type": "application/gzip" } });
     return new Response(new Uint8Array(mvt), { headers });
   } catch (e) {
     if (e instanceof ScopeTooWide) return new NextResponse(null, { status: 204, headers });

@@ -20,14 +20,16 @@ import departements from "@/lib/geo/departements.json";
 
 type BBox = [number, number, number, number];
 export interface ShardInfo { id: number; file: string; raw: number; size: number; bbox: BBox; communes: { insee: string; bbox: BBox; n: number }[]; }
-export interface Manifest { v: number; dep: string; builtAt: string; shards: ShardInfo[]; }
+export interface FileInfo { file: string; raw: number; size: number }
+/** `overview` / `overviewLand` : fichiers de vue large (absents des données construites avant leur ajout). */
+export interface Manifest { v: number; dep: string; builtAt: string; shards: ShardInfo[]; overview?: FileInfo; overviewLand?: FileInfo }
 
 /** Zone trop large : trop de morceaux à lire d'un coup. */
 export class ScopeTooWide extends Error {
   constructor() { super("zone trop large"); }
 }
 
-export const MAX_SHARDS = 6;
+export const MAX_SHARDS = 8; // SQLite attache au plus 10 bases à une même connexion
 const CACHE_DIR = path.join(os.tmpdir(), "vigie-shards");
 const MANIFEST_TTL = 10 * 60_000;
 const DEP_MARGIN = 0.25; // les emprises départementales sont dérivées des centres de communes
@@ -112,7 +114,7 @@ const pins = new Map<string, number>(); // morceaux utilisés par des requêtes 
 let reserved = 0; // octets des téléchargements en cours
 let waiters: (() => void)[] = [];
 
-const shardPath = (m: Manifest, s: ShardInfo) => path.join(CACHE_DIR, `${m.dep}-${s.id}-${m.builtAt.replace(/\W/g, "")}.db`);
+const shardPath = (m: Manifest, s: FileInfo) => path.join(CACHE_DIR, `${s.file.replace(/\.db\.br$/, "")}-${m.builtAt.replace(/\W/g, "")}.db`);
 
 function pin(files: string[]) {
   for (const f of files) pins.set(f, (pins.get(f) ?? 0) + 1);
@@ -154,6 +156,7 @@ async function makeRoom(need: number): Promise<void> {
       return;
     }
     for (const x of dbs.filter((d) => !pins.has(d.p)).sort((a, b) => a.at - b.at)) {
+      for (const [k, c] of wideClients) if (k === x.p) { c.close(); wideClients.delete(k); }
       for (const [k, c] of clients) if (k.split("|").includes(x.p)) { c.close(); clients.delete(k); }
       rmSync(x.p, { force: true });
       total -= x.size;
@@ -167,7 +170,7 @@ async function makeRoom(need: number): Promise<void> {
   }
 }
 
-async function ensureShard(manifest: Manifest, shard: ShardInfo): Promise<string> {
+async function ensureShard(manifest: Manifest, shard: FileInfo): Promise<string> {
   const target = shardPath(manifest, shard);
   try {
     if (statSync(target).size === shard.raw) return target;
@@ -205,7 +208,7 @@ async function ensureShard(manifest: Manifest, shard: ShardInfo): Promise<string
 }
 
 /** Épingle les morceaux (à l'abri de la suppression) puis garantit leur présence sur disque. */
-async function acquire(picked: { manifest: Manifest; shard: ShardInfo }[]): Promise<{ files: string[]; release: () => void }> {
+async function acquire(picked: { manifest: Manifest; shard: FileInfo }[]): Promise<{ files: string[]; release: () => void }> {
   const targets = picked.map((p) => shardPath(p.manifest, p.shard));
   pin(targets);
   let released = false;
@@ -224,7 +227,7 @@ async function acquire(picked: { manifest: Manifest; shard: ShardInfo }[]): Prom
 }
 
 /* ───────── connexions (une vue unifiée quand plusieurs morceaux sont lus ensemble) ───────── */
-const TABLES = ["parcelles", "idx_parcelles", "batiments", "idx_batiments", "bat_parcelle", "dvf_mutations", "dvf_mutation_parcelles", "dpe", "plu_zones", "idx_plu_zones", "permis", "permis_parcelles", "rnic_copros", "rnic_parcelles", "pm_parcelles", "loyers_communes", "vacance_communes"];
+const TABLES = ["parcelles", "idx_parcelles", "batiments", "idx_batiments", "bat_parcelle", "dvf_mutations", "dvf_mutation_parcelles", "dpe", "plu_zones", "idx_plu_zones", "permis", "permis_parcelles", "rnic_copros", "rnic_parcelles", "pm_parcelles", "pm_locaux", "loyers_communes", "vacance_communes"];
 const clients = new Map<string, Client>();
 
 async function clientFor(files: string[]): Promise<Client> {
@@ -239,12 +242,16 @@ async function clientFor(files: string[]): Promise<Client> {
     for (const t of TABLES) {
       // Colonnes communes à tous les morceaux : un morceau reconstruit (colonne ajoutée) reste lisible avec un plus ancien
       let common: string[] | null = null;
+      const having: number[] = [];
       for (let i = 0; i < files.length; i++) {
         const cols = (await c.execute(`pragma s${i}.table_info(${t})`)).rows.map((r) => String(r.name));
+        if (!cols.length) continue; // table ajoutée depuis la construction de ce morceau
+        having.push(i);
         common = common ? common.filter((x) => cols.includes(x)) : cols;
       }
+      if (!having.length) continue;
       const list = common && common.length ? common.map((x) => `"${x}"`).join(", ") : "*";
-      await c.execute(`create temp view ${t} as ${files.map((_, i) => `select ${list} from s${i}.${t}`).join(" union all ")}`);
+      await c.execute(`create temp view ${t} as ${having.map((i) => `select ${list} from s${i}.${t}`).join(" union all ")}`);
     }
   }
   clients.set(key, c);
@@ -254,6 +261,36 @@ async function clientFor(files: string[]): Promise<Client> {
     old.close();
   }
   return c;
+}
+
+/* ───────── vue large (fichiers « overview ») ───────── */
+const wideClients = new Map<string, Client>();
+const MAX_WIDE = 10;
+
+function wideClient(file: string): Client {
+  let c = wideClients.get(file);
+  if (!c) wideClients.set(file, (c = createClient({ url: `file:${file}` })));
+  return c;
+}
+
+/**
+ * Exécute `fn` avec les fichiers de vue large des départements visibles, ou renvoie `null` si aucun n'est disponible
+ * (données locales, ou département pas encore reconstruit). `land` ajoute les terrains nus.
+ */
+export async function withOverview<T>(bbox: BBox, land: boolean, fn: (files: { main: Client[]; land: Client[] }) => Promise<T>): Promise<T | null> {
+  if (!shardsEnabled()) return null;
+  const deps = Object.entries(departements as unknown as Record<string, BBox>).filter(([, b]) => inter(bbox, b, DEP_MARGIN)).map(([d]) => d);
+  const seen = (await Promise.all(deps.map(manifestFor))).filter((m): m is Manifest => Boolean(m?.overview && m.shards.some((s) => inter(bbox, s.bbox) && s.communes.some((c) => inter(bbox, c.bbox, 0.005)))));
+  if (!seen.length) return null;
+  if (seen.length > MAX_WIDE) throw new ScopeTooWide();
+  const picked = seen.flatMap((manifest) => [{ manifest, shard: manifest.overview!, land: false }, ...(land && manifest.overviewLand ? [{ manifest, shard: manifest.overviewLand, land: true }] : [])]);
+  const acq = await acquire(picked);
+  try {
+    const at = (l: boolean) => picked.filter((p) => p.land === l).map((p) => wideClient(shardPath(p.manifest, p.shard)));
+    return await fn({ main: at(false), land: at(true) });
+  } finally {
+    acq.release();
+  }
 }
 
 /* ───────── portée de requête ───────── */

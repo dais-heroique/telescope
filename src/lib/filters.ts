@@ -12,7 +12,7 @@ export const DPE_LABELS = ["A", "B", "C", "D", "E", "F", "G"] as const;
 export const PLU_TYPES = ["U", "AU", "A", "N"] as const;
 export const USAGES = ["Résidentiel individuel", "Résidentiel collectif", "Tertiaire", "Secondaire", "Primaire", "Dépendance"] as const;
 /** Libellés lisibles des usages BDNB (Secondaire = industrie/entrepôt, Primaire = agricole). */
-export const USAGE_LABELS: Record<string, string> = { Secondaire: "Industrie / entrepôt", Primaire: "Agricole", Tertiaire: "Bureaux / commerces" };
+export const USAGE_LABELS: Record<string, string> = { "Résidentiel individuel": "Maison", "Résidentiel collectif": "Immeuble", Tertiaire: "Bureaux, commerces", Secondaire: "Entrepôt, industrie", Primaire: "Agricole", Dépendance: "Garage, annexe" };
 export const FLAGS = ["passoire", "divisible", "monopropriete", "dent_creuse"] as const;
 
 /** Classe de zone PLU (U, AU, A, N) déduite de `typezone` (U, AUc, AUs, A, Ah, N, Nh…). */
@@ -31,6 +31,8 @@ export const filtersSchema = z
     prixM2: range.optional(), // €/m² dernière vente
     venduApres: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     venduAvant: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    sansVente: z.literal(true).optional(), // aucune vente enregistrée (base DVF : 5 dernières années)
+    terrainNu: z.literal(true).optional(), // aucun bâtiment sur la parcelle
     detention: range.optional(), // années depuis la dernière mutation
     dpe: z.array(z.enum(DPE_LABELS)).max(7).optional(),
     plu: z.array(z.enum(PLU_TYPES)).max(4).optional(),
@@ -44,6 +46,14 @@ export const filtersSchema = z
     flags: z.array(z.enum(FLAGS)).max(4).optional(),
   })
   .strict();
+
+/** Lit un nombre tapé à la française : « 10 000 », « 10.000 », « 2,5 », « 1500 m² ». `null` si vide ou illisible. */
+export function parseNumber(raw: string): number | null {
+  let s = raw.replace(/[\s\u00a0\u202f']/g, "").replace(/(m²|m2|€|ans?)(\/m²|\/m2)?$/i, "");
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, "");
+  s = s.replace(",", ".");
+  return s !== "" && Number.isFinite(Number(s)) ? Number(s) : null;
+}
 
 export type Filters = z.infer<typeof filtersSchema>;
 
@@ -89,6 +99,8 @@ export function buildWhere(filters: Filters): SqlWhere {
   between("f.last_sale_prix_m2", filters.prixM2);
   if (filters.venduApres) add("f.last_sale_date >= ?", filters.venduApres);
   if (filters.venduAvant) add("f.last_sale_date <= ?", filters.venduAvant);
+  if (filters.terrainNu) add("coalesce(f.emprise_bati, 0) = 0 and f.usage_principal is null");
+  if (filters.sansVente) add("f.last_sale_date is null");
   between("f.hold_years", filters.detention);
   if (filters.dpe?.length) inList("f.dpe_latest", filters.dpe);
   if (filters.plu?.length) inList(PLU_CLASS_SQL, filters.plu);

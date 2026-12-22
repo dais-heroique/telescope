@@ -3,6 +3,9 @@ import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
 import { queryOne } from "../db";
 import { manifestFor } from "../shards";
 
+/** Départements absents de la base des ventes (livre foncier). */
+const NO_DVF = new Set(["57", "67", "68", "976"]);
+
 type F = Record<string, number | string | null>;
 
 export async function getSynthese(base: ParcelBase): Promise<Synthese> {
@@ -16,6 +19,7 @@ export async function getSynthese(base: ParcelBase): Promise<Synthese> {
 
   const f = await queryOne<F>("select * from parcelles where idu = ?", [base.idu]);
   if (!f) return { mode: "live", facts, score: null, flags: [] };
+  const listed = !f.is_pm && Boolean(await queryOne("select 1 as x from pm_parcelles where idu = ? limit 1", [base.idu]));
   if (f.nb_batiments) {
     add("Emprise bâtie", `${fmtM2(Number(f.emprise_bati))} · ${f.nb_batiments} bâtiment(s)`);
     add("Surface libre", fmtM2(Number(f.surface_libre)));
@@ -27,10 +31,11 @@ export async function getSynthese(base: ParcelBase): Promise<Synthese> {
   if (f.last_sale_date) {
     add("Dernière vente", `${fmtDate(String(f.last_sale_date))} · ${fmtEur(Number(f.last_sale_price))}${f.last_sale_prix_m2 ? ` (${fmtEur(Number(f.last_sale_prix_m2))}/m²)` : ""}`);
     add("Durée de détention", `${Number(f.hold_years).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} an(s)`);
-  } else add("Dernière vente", "aucune vente DVF depuis juillet 2021");
+  } else if (NO_DVF.has(base.dep)) add("Dernière vente", "non publiée dans ce département (Alsace-Moselle, Mayotte)");
+  else add("Dernière vente", "aucune vente enregistrée depuis juillet 2021");
   add("DPE", f.dpe_latest ? `${f.dpe_latest}${f.dpe_conso_m2 ? ` · ${f.dpe_conso_m2} kWh/m²/an` : ""} (${f.nb_dpe} diagnostic(s))` : null);
   add("Zone PLU", f.plu_type ? `${f.plu_type}${f.plu_libelle ? ` · ${f.plu_libelle}` : ""}` : null);
-  add("Propriétaire", f.is_pm ? `${f.pm_denomination ?? f.pm_siren} (${f.pm_forme ?? f.pm_groupe})` : f.nb_batiments ? "Particulier (aucune donnée nominative)" : null);
+  add("Propriétaire", f.is_pm ? `${f.pm_denomination ?? f.pm_siren} (${f.pm_forme ?? f.pm_groupe})` : f.is_copro ? "Copropriété (plusieurs propriétaires)" : listed ? "Non indiqué : seul un gestionnaire ou un exploitant est inscrit (voir l'onglet Propriétaire)" : "Privé, nom non public (voir l'onglet Propriétaire)");
   add("Copropriété", f.is_copro ? `Immatriculée${f.copro_nb_lots ? ` · ${f.copro_nb_lots} lots` : ""}` : null);
   if (Number(f.nb_permis_5y)) add("Permis (5 ans)", `${f.nb_permis_5y} sur la parcelle`);
   if (Number(f.nb_permis_proches)) add("Permis à proximité (3 ans)", `${f.nb_permis_proches}`);

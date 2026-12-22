@@ -93,3 +93,20 @@ export function circlePolygon(center: [number, number], radiusM: number, steps =
   ring.push(ring[0]);
   return { type: "Polygon", coordinates: [ring] };
 }
+
+/** Distance (m) d'un point à une géométrie surfacique : 0 à l'intérieur, sinon distance au bord le plus proche. */
+export function distanceToGeometry(pt: [number, number], g: GeoJSON.Geometry | null): number {
+  if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) return Infinity;
+  if (pointInGeometry(pt, g)) return 0;
+  const kx = 111320 * Math.cos((pt[1] * Math.PI) / 180), ky = 110574;
+  let best = Infinity;
+  for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates)
+    for (const ring of poly)
+      for (let i = 1; i < ring.length; i++) {
+        const ax = (ring[i - 1]![0]! - pt[0]) * kx, ay = (ring[i - 1]![1]! - pt[1]) * ky, bx = (ring[i]![0]! - pt[0]) * kx, by = (ring[i]![1]! - pt[1]) * ky;
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+        best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+      }
+  return best;
+}

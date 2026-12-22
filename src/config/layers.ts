@@ -1,119 +1,77 @@
+/** Ce que montre la carte : une seule façon de la colorer à la fois (thème), plus des informations superposables (calques). */
+export const DPE_COLORS = { A: "#319834", B: "#33cc31", C: "#cbfc34", D: "#fbfe06", E: "#fbcc05", F: "#fc9935", G: "#fc0205" } as const;
+
+/** Au-dessus de ce zoom : les parcelles une par une ; en dessous : la mosaïque par secteur. */
+export const PARCEL_ZOOM = 13;
+/** Les données apparaissent à partir de ce zoom (échelle ≈ 5 km). */
+export const DATA_ZOOM = 10;
+
+export interface LegendEntry { color: string; label: string }
+
+export const PRIX_BINS = [
+  { from: 0, color: "#c3e6d3", label: "moins de 2 500 €/m²" },
+  { from: 2500, color: "#7cc7b2", label: "2 500 à 4 000" },
+  { from: 4000, color: "#3b9fa8", label: "4 000 à 5 500" },
+  { from: 5500, color: "#22709a", label: "5 500 à 7 500" },
+  { from: 7500, color: "#263c7d", label: "plus de 7 500" },
+];
+/** Bornes adaptées aux valeurs réelles du score ; en vue large la couleur est la moyenne du secteur. */
+export const SCORE_BINS = [
+  { from: 0, color: "#fbe0e6", label: "faible" },
+  { from: 30, color: "#f4a7b9", label: "modérée" },
+  { from: 45, color: "#e2607f", label: "bonne" },
+  { from: 60, color: "#a3154a", label: "forte" },
+];
+export const OWNER_COLORS = { societe: "#7b2cbf", public: "#64748b" };
+
+export type ThemeId = "prix" | "score" | "dpe" | "proprietaires" | "aucun";
+export interface ThemeDef { id: ThemeId; label: string; description: string; legend: LegendEntry[]; note?: string }
+
+export const THEMES: ThemeDef[] = [
+  { id: "prix", label: "Prix au m²", description: "Prix des ventes enregistrées depuis 2021", legend: PRIX_BINS, note: "De loin : prix médian du secteur. De près : dernière vente de chaque parcelle." },
+  { id: "score", label: "Probabilité de vente", description: "Où les propriétaires vendront sans doute bientôt", legend: SCORE_BINS, note: "Estimation VIGIE, à prendre comme une indication." },
+  { id: "dpe", label: "Énergie (DPE)", description: "Étiquettes énergie, de A à G", legend: Object.entries(DPE_COLORS).map(([label, color]) => ({ color, label })), note: "De loin : étiquette médiane du secteur." },
+  { id: "proprietaires", label: "Propriétaires", description: "Sociétés privées et organismes publics", legend: [{ color: OWNER_COLORS.societe, label: "société privée" }, { color: OWNER_COLORS.public, label: "public ou HLM" }], note: "Sans couleur : particuliers et copropriétés. De loin : plus c'est foncé, plus il y en a." },
+  { id: "aucun", label: "Aucune couleur", description: "Seulement le plan", legend: [] },
+];
+export const themeById = (id: ThemeId) => THEMES.find((t) => t.id === id) ?? THEMES[0]!;
+
 export interface LayerDef {
   id: string;
   label: string;
-  group: "cadastre" | "marche" | "energie" | "reseaux" | "urbanisme" | "proprietaires" | "risques" | "environnement" | "prediction";
-  /** "live" = disponible partout (API publique), "imported" = départements importés, "planned" = pas encore implémenté. */
-  status: "live" | "imported" | "planned";
-  legend?: { color: string; label: string }[];
-  /** Précision affichée sous le calque quand il est actif (zoom minimal, source…). */
+  group: "bati" | "marche" | "urbanisme" | "nature" | "reseaux";
+  legend?: LegendEntry[];
+  /** Précision affichée sous le calque quand il est actif. */
   hint?: string;
 }
 
-export const DPE_COLORS = { A: "#319834", B: "#33cc31", C: "#cbfc34", D: "#fbfe06", E: "#fbcc05", F: "#fc9935", G: "#fc0205" } as const;
-
-/** Calques qui recolorent le remplissage des parcelles : un seul actif à la fois. */
-export const PARCEL_COLOR_GROUP = ["dpe", "score", "personnes-morales"];
-
-export const PRIX_BINS = [
-  { max: 2500, color: "#2a9d8f", label: "< 2 500 €/m²" },
-  { max: 4000, color: "#8ab17d", label: "2 500 – 4 000" },
-  { max: 5500, color: "#e9c46a", label: "4 000 – 5 500" },
-  { max: 7500, color: "#f4a261", label: "5 500 – 7 500" },
-  { max: Infinity, color: "#e63946", label: "> 7 500" },
-];
-export const ANCIENNETE_BINS = [
-  { color: "#e76f51", label: "< 1 an" },
-  { color: "#f4a261", label: "1–2 ans" },
-  { color: "#e9c46a", label: "2–3 ans" },
-  { color: "#8ab17d", label: "3–4 ans" },
-  { color: "#2a9d8f", label: "4 ans et +" },
-];
-export const SCORE_RAMP = [
-  { color: "#ffe08a", label: "40" },
-  { color: "#f4a261", label: "70" },
-  { color: "#c1121f", label: "100" },
-];
+/** Couleurs des zones du PLU : celles de la symbologie nationale (urbain rouge, à urbaniser rose, agricole jaune, naturel vert). */
+export const PLU_COLORS = { U: "#dc3545", AU: "#f283b0", A: "#f0cf4a", N: "#58a942" } as const;
+export const PLU_LABELS = { U: "Constructible", AU: "Futur constructible", A: "Agricole", N: "Naturel" } as const;
 
 export const LAYERS: LayerDef[] = [
-  { id: "parcelles", label: "Parcelles cadastrales", group: "cadastre", status: "live" },
-  { id: "batiments", label: "Bâtiments", group: "cadastre", status: "live" },
   {
-    id: "dvf",
-    label: "Ventes DVF",
-    group: "marche",
-    status: "imported",
+    id: "plu", label: "Zones du PLU", group: "urbanisme",
+    hint: "Passez la souris sur une zone pour savoir ce que c'est.",
+    legend: (["U", "AU", "A", "N"] as const).map((k) => ({ color: PLU_COLORS[k], label: PLU_LABELS[k] })),
   },
-  {
-    id: "dpe",
-    label: "DPE (A → G)",
-    group: "energie",
-    status: "imported",
-    legend: Object.entries(DPE_COLORS).map(([k, color]) => ({ color, label: k })),
-  },
-  {
-    id: "plu",
-    label: "Zonage PLU (U/AU/A/N)",
-    group: "urbanisme",
-    status: "imported",
-    hint: "Visible à partir du zoom 12. Survolez une zone pour voir son type ; les limites ont la couleur de leur type.",
-    legend: [
-      { color: "#e63946", label: "U" },
-      { color: "#f4a261", label: "AU" },
-      { color: "#8ab17d", label: "A" },
-      { color: "#2a9d8f", label: "N" },
-    ],
-  },
-  { id: "permis", label: "Permis récents (5 ans)", group: "urbanisme", status: "imported", legend: [{ color: "#06d6a0", label: "autorisation d'urbanisme" }] },
-  { id: "copros", label: "Copropriétés (RNIC)", group: "proprietaires", status: "imported", legend: [{ color: "#3a86ff", label: "copropriété immatriculée" }] },
-  {
-    id: "personnes-morales",
-    label: "Propriétés de personnes morales",
-    group: "proprietaires",
-    status: "imported",
-    legend: [
-      { color: "#7b2cbf", label: "société privée" },
-      { color: "#98a2b3", label: "public / HLM" },
-    ],
-  },
-  {
-    id: "postes-sources", label: "Postes sources électriques", group: "reseaux", status: "live",
-    hint: "Postes du réseau public et capacité d'accueil S3REnR (MW), France métropolitaine hors Corse. Source : RTE / Enedis via IGN.",
-  },
-  {
-    id: "postes-htabt", label: "Postes HTA/BT", group: "reseaux", status: "live",
-    legend: [{ color: "#0f766e", label: "poste de distribution" }],
-    hint: "Visible à partir du zoom 15. Source : Enedis (Licence Ouverte).",
-  },
-  {
-    id: "reseau-aerien", label: "Réseau électrique aérien", group: "reseaux", status: "live",
-    legend: [{ color: "#dc2626", label: "HTA" }, { color: "#f59e0b", label: "BT" }],
-    hint: "HTA dès le zoom 15, BT dès le zoom 16. Source : Enedis (Licence Ouverte).",
-  },
-  {
-    id: "reseau-souterrain", label: "Réseau électrique souterrain", group: "reseaux", status: "live",
-    legend: [{ color: "#2563eb", label: "HTA" }, { color: "#0ea5e9", label: "BT" }],
-    hint: "HTA dès le zoom 15, BT dès le zoom 16 (traits pointillés). Source : Enedis (Licence Ouverte).",
-  },
-  { id: "risques", label: "Risques (Géorisques)", group: "risques", status: "planned" },
-  {
-    id: "zones-protegees", label: "Zones protégées", group: "environnement", status: "live",
-    hint: "Natura 2000 (habitats, oiseaux), ZNIEFF 1 et 2, parcs nationaux et régionaux, réserves naturelles, arrêtés de biotope. Source : INPN / IGN.",
-  },
-  {
-    id: "zones-humides", label: "Zones humides", group: "environnement", status: "live",
-    hint: "Zones humides et eaux permanentes (Copernicus / CORINE), tourbières (BCAE), sites Ramsar. Source : IGN / INPN.",
-  },
-  { id: "score", label: "Probabilité de vente", group: "prediction", status: "imported", legend: SCORE_RAMP },
+  { id: "permis", label: "Permis de construire récents", group: "urbanisme", legend: [{ color: "#0a9d78", label: "permis (5 dernières années)" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
+  { id: "dvf", label: "Ventes, une par une", group: "marche", legend: [{ color: "#1f6f95", label: "vente enregistrée" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
+  { id: "copros", label: "Copropriétés", group: "bati", legend: [{ color: "#3a86ff", label: "copropriété immatriculée" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
+  { id: "batiments", label: "Âge des bâtiments", group: "bati", legend: [{ color: "#4b3f8f", label: "avant 1915" }, { color: "#9a94cf", label: "vers 1950" }, { color: "#8ecae6", label: "vers 1975" }, { color: "#219ebc", label: "après 2000" }], hint: "Visible quand on est assez près pour distinguer les bâtiments." },
+  { id: "parcelles", label: "Limites des parcelles", group: "bati" },
+  { id: "zones-protegees", label: "Zones protégées", group: "nature", hint: "Natura 2000, ZNIEFF, parcs, réserves naturelles et arrêtés de biotope (INPN / IGN)." },
+  { id: "zones-humides", label: "Zones humides", group: "nature", hint: "Zones humides, tourbières et sites Ramsar (Copernicus, IGN, INPN)." },
+  { id: "postes-sources", label: "Postes sources", group: "reseaux", hint: "Grands postes électriques et puissance encore disponible (RTE / Enedis via IGN). Hors Corse." },
+  { id: "postes-htabt", label: "Postes de quartier (HTA/BT)", group: "reseaux", legend: [{ color: "#0f766e", label: "poste de distribution" }], hint: "Rapprochez-vous un peu pour les voir. Source : Enedis." },
+  { id: "reseau-aerien", label: "Lignes aériennes", group: "reseaux", legend: [{ color: "#dc2626", label: "moyenne tension" }, { color: "#d97706", label: "basse tension (de près)" }], hint: "Source : Enedis." },
+  { id: "reseau-souterrain", label: "Lignes souterraines", group: "reseaux", legend: [{ color: "#2563eb", label: "moyenne tension" }, { color: "#0ea5e9", label: "basse tension (de près)" }], hint: "Traits pointillés. Source : Enedis." },
 ];
 
 export const LAYER_GROUPS: Record<LayerDef["group"], string> = {
-  cadastre: "Cadastre",
-  marche: "Marché",
-  energie: "Énergie",
-  reseaux: "Réseaux électriques",
   urbanisme: "Urbanisme",
-  proprietaires: "Propriétaires",
-  risques: "Risques",
-  environnement: "Environnement",
-  prediction: "Prédiction",
+  marche: "Marché",
+  bati: "Terrains et bâtiments",
+  nature: "Environnement",
+  reseaux: "Réseau électrique",
 };
