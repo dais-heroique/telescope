@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { VisitCounter } from "@/components/analytics";
 
 export const metadata: Metadata = {
   title: { default: "VIGIE — Prospection immobilière sur data publique", template: "%s · VIGIE" },
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>
+        <VisitCounter />
       </body>
     </html>
   );
