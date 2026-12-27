@@ -44,7 +44,7 @@
   --accent: #17233b;
   --accent-foreground: #e7ebf3;
   --beacon: #9b86ff;
-  --beacon-foreground: #ffffff;
+  --beacon-foreground: #160d33;
   --destructive: #ef6a63;
   --border: #223049;
   --input: #223049;
@@ -109,4 +109,35 @@
 }
 .maplibregl-ctrl-attrib {
   font-size: 10px;
+}
+
+/* Pages publiques : titres et plan cadastral de l'accueil */
+.titre {
+  font-family: var(--font-titre), var(--font-sans);
+  font-stretch: 88%;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.plan .parcelle {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+  stroke-width: 0.8;
+  transition: fill 260ms ease-out;
+}
+.plan .bati {
+  fill: color-mix(in srgb, var(--foreground) 20%, transparent);
+  pointer-events: none;
+}
+.plan[data-k="a"] .k-a,
+.plan[data-k="b"] .k-b,
+.plan[data-k="c"] .k-c,
+.plan[data-k="d"] .k-d,
+.plan[data-k="e"] .k-e {
+  fill: color-mix(in srgb, var(--beacon) 62%, transparent);
+  stroke: var(--beacon);
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan .parcelle {
+    transition: none;
+  }
 }

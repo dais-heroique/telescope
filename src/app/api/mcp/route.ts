@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { bearerOk, originOf } from "@/lib/server/mcp/oauth";
+import { bearerUser, originOf } from "@/lib/server/mcp/oauth";
 import { handleMessage } from "@/lib/server/mcp/server";
 
 export const runtime = "nodejs";
@@ -17,10 +17,11 @@ function unauthorized(origin: string) {
 /** Connecteur Claude (MCP, Streamable HTTP sans état) : un message JSON-RPC (ou un lot) par requête POST. */
 export async function POST(req: NextRequest) {
   const origin = originOf(req);
-  if (!(await bearerOk(req))) return unauthorized(origin);
+  const user = await bearerUser(req);
+  if (!user) return unauthorized(origin);
   const body = await req.json().catch(() => null);
   if (body === null) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, { status: 400 });
-  const ctx = { origin };
+  const ctx = { origin, user };
   if (Array.isArray(body)) {
     const replies = (await Promise.all(body.map((m) => handleMessage(m, ctx)))).filter((r) => r !== null);
     return replies.length ? NextResponse.json(replies) : new NextResponse(null, { status: 202 });
@@ -31,12 +32,12 @@ export async function POST(req: NextRequest) {
 
 /** Pas de flux serveur → client : GET non pris en charge (autorisé par la spécification). */
 export async function GET(req: NextRequest) {
-  if (!(await bearerOk(req))) return unauthorized(originOf(req));
+  if (!(await bearerUser(req))) return unauthorized(originOf(req));
   return new NextResponse(null, { status: 405, headers: { Allow: "POST" } });
 }
 
 /** Sessions sans état : rien à fermer. */
 export async function DELETE(req: NextRequest) {
-  if (!(await bearerOk(req))) return unauthorized(originOf(req));
+  if (!(await bearerUser(req))) return unauthorized(originOf(req));
   return new NextResponse(null, { status: 204 });
 }

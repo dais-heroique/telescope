@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const PUBLIC = ["/login", "/api/auth/login", "/api/auth/logout", "/oauth/authorize"];
-// Connecteur Claude : ces routes se protègent elles-mêmes (OAuth + jeton Bearer) et doivent être joignables sans cookie de session
-const PUBLIC_PREFIX = ["/.well-known/", "/api/oauth/", "/api/mcp"];
+const PUBLIC = ["/", "/login", "/inscription", "/mot-de-passe-oublie", "/reinitialiser", "/verifier-email", "/confidentialite", "/mentions-legales", "/robots.txt", "/sitemap.xml", "/oauth/authorize"];
+// Comptes et connecteur Claude : ces routes se protègent elles-mêmes (session ou jeton Bearer) et doivent être joignables sans cookie de session
+const PUBLIC_PREFIX = ["/accueil/", "/api/auth/", "/.well-known/", "/api/oauth/", "/api/mcp"];
 
-/** Protège tout le site : session JWT signée (cookie). La révocation d'un utilisateur est vérifiée côté serveur (getUser). */
+/** Protège tout le site : session JWT signée (cookie). L'existence du compte et l'annulation des sessions sont vérifiées côté serveur (getUser). */
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (PUBLIC.some((p) => path === p) || PUBLIC_PREFIX.some((p) => path.startsWith(p))) return NextResponse.next();
@@ -30,7 +30,7 @@ export async function middleware(req: NextRequest) {
   if (path.startsWith("/api/")) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/login";
-  url.search = path === "/" ? "" : `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+  url.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
   return NextResponse.redirect(url);
 }
 

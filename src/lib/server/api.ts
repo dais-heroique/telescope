@@ -14,7 +14,13 @@ export function route<P extends Record<string, string> = Record<string, string>,
   fn: (a: { req: NextRequest; user: User; params: P; body: B }) => Promise<unknown>,
 ) {
   return async (req: NextRequest, ctx: Ctx<P>) => {
-    const user = await getUser();
+    let user: User | null;
+    try {
+      user = await getUser();
+    } catch (e) {
+      console.error("[api] session", e instanceof Error ? e.message : e);
+      return NextResponse.json({ error: "Service momentanément indisponible, réessayez." }, { status: 503, headers: { "Retry-After": "2" } });
+    }
     if (!user) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
     if (opts.admin && !user.isAdmin) return NextResponse.json({ error: "réservé aux administrateurs" }, { status: 403 });
     let body = undefined as B;
@@ -31,7 +37,7 @@ export function route<P extends Record<string, string> = Record<string, string>,
       if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
       if (e instanceof ScopeTooWide) return NextResponse.json({ error: "zone trop large : zoomez ou dessinez une zone plus petite" }, { status: 400 });
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}`, e instanceof Error ? e.message : e);
-      if (isWriteBlocked(e)) return NextResponse.json({ error: "Écriture impossible : la base Turso a atteint son quota (écritures bloquées). Lecture seule en attendant." }, { status: 503 });
+      if (isWriteBlocked(e)) return NextResponse.json({ error: "Enregistrement momentanément impossible. Réessayez plus tard." }, { status: 503 });
       return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
     }
   };

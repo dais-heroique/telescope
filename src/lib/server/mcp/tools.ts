@@ -4,7 +4,7 @@ import { STAGE_KEYS } from "@/lib/crm/types";
 import { filtersSchema } from "@/lib/filters";
 import { LAYERS } from "@/config/layers";
 import { fetchJson } from "../cache";
-import { leadByIdu, listLeads, listNotes, listTasks, logActivity, newId } from "../crm";
+import { leadByIdu, listLeads, listNotes, listTasks, logActivity, newId, ownsLead } from "../crm";
 import { isWriteBlocked, run } from "../db";
 import { buildEtude } from "../etude";
 import { getBase } from "../parcelle/base";
@@ -24,6 +24,8 @@ import { depOf, manifestFor, ScopeBusy, ScopeTooWide, withData } from "../shards
 /** Contexte d'un appel : adresse publique du site (pour fournir des liens vers la carte). */
 export interface Ctx {
   origin: string;
+  /** Compte pour lequel Claude agit : seules ses données de CRM sont visibles. */
+  user: { id: string; email: string };
 }
 
 export interface Tool {
@@ -235,8 +237,8 @@ export const TOOLS: Tool[] = [
     description: "Liste les leads du CRM (parcelles suivies) avec leur étape, contact, score et tâches ouvertes.",
     schema: z.object({ etape: z.enum(STAGES).optional().describe("Filtrer par étape du pipeline") }).strict(),
     readOnly: true,
-    run: async (a: { etape?: string }) => {
-      const leads = (await listLeads()).filter((l) => !a.etape || l.stage === a.etape);
+    run: async (a: { etape?: string }, { user }: Ctx) => {
+      const leads = (await listLeads(user.id)).filter((l) => !a.etape || l.stage === a.etape);
       return { total: leads.length, leads: trim(leads.slice(0, 100)) };
     },
   },
@@ -246,7 +248,7 @@ export const TOOLS: Tool[] = [
     description: "Notes enregistrées sur un lead.",
     schema: z.object({ lead_id: z.string().max(40) }).strict(),
     readOnly: true,
-    run: async (a: { lead_id: string }) => ({ notes: trim(await listNotes(a.lead_id)) }),
+    run: async (a: { lead_id: string }, { user }: Ctx) => ({ notes: trim(await listNotes(user.id, a.lead_id)) }),
   },
   {
     name: "crm_creer_lead",
@@ -254,14 +256,14 @@ export const TOOLS: Tool[] = [
     description: "Ajoute une parcelle au CRM comme lead. À utiliser seulement à la demande de l'utilisateur.",
     schema: z.object({ idu: IDU, etape: z.enum(STAGES).default("a_prospecter"), titre: z.string().max(160).optional() }).strict(),
     readOnly: false,
-    run: async (a: { idu: string; etape: string; titre?: string }) => {
+    run: async (a: { idu: string; etape: string; titre?: string }, { user }: Ctx) => {
       try {
-        const existing = await leadByIdu(a.idu);
+        const existing = await leadByIdu(user.id, a.idu);
         if (existing) return { cree: false, lead: trim(existing) };
         const id = newId();
-        await run("insert into crm_leads (id, idu, title, stage, assigned_to, created_by) values (?,?,?,?,?,?)", [id, a.idu, a.titre ?? null, a.etape, "acces@vigie", "claude"]);
-        await logActivity("lead", `Claude a ajouté la parcelle ${a.idu} au CRM`, "claude", id);
-        return { cree: true, lead: trim(await leadByIdu(a.idu)) };
+        await run("insert into leads (id, owner, idu, title, stage, assigned_to, created_by) values (?,?,?,?,?,?,?)", [id, user.id, a.idu, a.titre ?? null, a.etape, user.email, "claude"]);
+        await logActivity(user.id, "lead", `Claude a ajouté la parcelle ${a.idu} au CRM`, "claude", id);
+        return { cree: true, lead: trim(await leadByIdu(user.id, a.idu)) };
       } catch (e) {
         return writeError(e);
       }
@@ -273,11 +275,12 @@ export const TOOLS: Tool[] = [
     description: "Ajoute une note à un lead existant. À utiliser seulement à la demande de l'utilisateur.",
     schema: z.object({ lead_id: z.string().max(40), note: z.string().trim().min(1).max(4000) }).strict(),
     readOnly: false,
-    run: async (a: { lead_id: string; note: string }) => {
+    run: async (a: { lead_id: string; note: string }, { user }: Ctx) => {
       try {
-        await run("insert into crm_notes (id, lead_id, body, author) values (?,?,?,?)", [newId(), a.lead_id, a.note, "claude"]);
-        await run("update crm_leads set updated_at = unixepoch() where id = ?", [a.lead_id]);
-        await logActivity("note", `Claude a ajouté une note : ${a.note.slice(0, 80)}`, "claude", a.lead_id);
+        if (!(await ownsLead(user.id, a.lead_id))) return { erreur: "Lead introuvable." };
+        await run("insert into notes (id, owner, lead_id, body, author) values (?,?,?,?,?)", [newId(), user.id, a.lead_id, a.note, "claude"]);
+        await run("update leads set updated_at = unixepoch() where id = ? and owner = ?", [a.lead_id, user.id]);
+        await logActivity(user.id, "note", `Claude a ajouté une note : ${a.note.slice(0, 80)}`, "claude", a.lead_id);
         return { ok: true };
       } catch (e) {
         return writeError(e);
@@ -290,7 +293,7 @@ export const TOOLS: Tool[] = [
     description: "Liste les tâches du CRM (à faire par défaut).",
     schema: z.object({ terminees: z.boolean().default(false), lead_id: z.string().max(40).optional() }).strict(),
     readOnly: true,
-    run: async (a: { terminees: boolean; lead_id?: string }) => ({ taches: trim(await listTasks({ done: a.terminees, leadId: a.lead_id })) }),
+    run: async (a: { terminees: boolean; lead_id?: string }, { user }: Ctx) => ({ taches: trim(await listTasks(user.id, { done: a.terminees, leadId: a.lead_id })) }),
   },
   {
     name: "crm_creer_tache",
@@ -298,10 +301,11 @@ export const TOOLS: Tool[] = [
     description: "Crée une tâche (relance, rendez-vous…) éventuellement liée à un lead. À utiliser seulement à la demande de l'utilisateur.",
     schema: z.object({ titre: z.string().trim().min(1).max(200), lead_id: z.string().max(40).optional(), echeance: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("AAAA-MM-JJ") }).strict(),
     readOnly: false,
-    run: async (a: { titre: string; lead_id?: string; echeance?: string }) => {
+    run: async (a: { titre: string; lead_id?: string; echeance?: string }, { user }: Ctx) => {
       try {
-        await run("insert into crm_tasks (id, lead_id, title, due_at, assigned_to, created_by) values (?,?,?,?,?,?)", [newId(), a.lead_id ?? null, a.titre, a.echeance ?? null, "acces@vigie", "claude"]);
-        await logActivity("task", `Claude a créé la tâche « ${a.titre} »`, "claude", a.lead_id ?? null);
+        if (a.lead_id && !(await ownsLead(user.id, a.lead_id))) return { erreur: "Lead introuvable." };
+        await run("insert into tasks (id, owner, lead_id, title, due_at, assigned_to, created_by) values (?,?,?,?,?,?,?)", [newId(), user.id, a.lead_id ?? null, a.titre, a.echeance ?? null, user.email, "claude"]);
+        await logActivity(user.id, "task", `Claude a créé la tâche « ${a.titre} »`, "claude", a.lead_id ?? null);
         return { ok: true };
       } catch (e) {
         return writeError(e);

@@ -1,10 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { sessionAccount } from "./accounts";
 
 /**
- * Accès par code unique (variable d'environnement ACCESS_CODE, jamais écrite dans le dépôt) : une fois le code saisi, un cookie de
- * session signé (JWT, 60 jours) est posé. Aucun compte, aucune base : l'identité est partagée (ACCESS_USER).
+ * Deux façons d'entrer :
+ *  - un compte (adresse e-mail + mot de passe) : espace personnel, données séparées ;
+ *  - le code d'accès (variable ACCESS_CODE, jamais écrite dans le dépôt) : espace commun ACCESS_USER.
+ * La session est un cookie signé (JWT, 60 jours). Pour un compte, elle porte une version : changer de mot de passe l'annule partout.
  */
 export const SESSION_COOKIE = "vigie_session";
 export const ACCESS_USER = "acces@vigie";
@@ -20,6 +24,8 @@ const secretKey = () => {
 export const authDisabled = () => !secretKey() && process.env.NODE_ENV !== "production";
 
 export interface User {
+  /** Propriétaire des données : identifiant du compte, ou ACCESS_USER pour l'espace du code d'accès. */
+  id: string;
   email: string;
   name: string | null;
   isAdmin: boolean;
@@ -34,22 +40,18 @@ export function accessCodeOk(code: string): boolean {
   return timingSafeEqual(digest(code), digest(expected));
 }
 
-export async function signSession(email: string): Promise<string> {
+export async function signSession(sub: string, version?: number): Promise<string> {
   const key = secretKey();
   if (!key) throw new Error("AUTH_SECRET manquant");
-  return new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(email).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(key);
+  return new SignJWT(version ? { sv: version } : {}).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(key);
 }
 
-export async function verifySessionToken(token: string): Promise<string | null> {
-  const key = secretKey();
-  if (!key) return null;
-  try {
-    const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"] });
-    if (payload.purpose) return null; // les jetons du connecteur Claude ne sont pas des sessions du site
-    return payload.sub ?? null;
-  } catch {
-    return null;
-  }
+/** Jeton (session du site ou connecteur Claude) → utilisateur, si le compte existe toujours et que la session n'a pas été annulée. */
+export async function resolveUser(sub: unknown, version: unknown): Promise<User | null> {
+  if (typeof sub !== "string") return null;
+  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès VIGIE", isAdmin: true };
+  const a = await sessionAccount(sub);
+  return a && a.session_version === version ? { id: a.id, email: a.email, name: a.name, isAdmin: false } : null;
 }
 
 /** Jeton signé à usage précis (« purpose ») : connecteur Claude (client, code d'autorisation, accès, renouvellement). */
@@ -72,22 +74,19 @@ export async function verifyJwt(token: string, purpose: string): Promise<JWTPayl
 
 export const cookieOptions = () => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_DAYS * 86400 });
 
-/** Utilisateur courant : toute session valide donne accès (identité partagée, sans base de données). */
+/** Utilisateur courant, ou `null`. */
 export async function getUser(): Promise<User | null> {
-  if (authDisabled()) return { email: "dev@local", name: "Développeur", isAdmin: true };
+  if (authDisabled()) return { id: "dev@local", email: "dev@local", name: "Développeur", isAdmin: true };
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!token) return null;
-  const email = await verifySessionToken(token);
-  if (!email) return null;
-  return { email, name: email === ACCESS_USER ? "Accès VIGIE" : null, isAdmin: true };
+  const key = secretKey();
+  if (!token || !key) return null;
+  const payload = await jwtVerify(token, key, { algorithms: ["HS256"] }).then((r) => r.payload, () => null);
+  if (!payload || payload.purpose) return null; // les jetons du connecteur Claude ne sont pas des sessions du site
+  return resolveUser(payload.sub, payload.sv);
 }
 
-export async function requireUser(): Promise<User> {
-  const u = await getUser();
-  if (!u) throw new Response(JSON.stringify({ error: "non authentifié" }), { status: 401, headers: { "Content-Type": "application/json" } });
-  return u;
-}
-
-export async function requireAdmin(): Promise<User> {
-  return requireUser();
+/** Ouvre une session sur la réponse. */
+export async function openSession(res: NextResponse, sub: string, version?: number): Promise<NextResponse> {
+  res.cookies.set(SESSION_COOKIE, await signSession(sub, version), cookieOptions());
+  return res;
 }

@@ -5,7 +5,7 @@ import { run } from "@/lib/server/db";
 
 export const runtime = "nodejs";
 
-export const GET = route({}, async () => ({ contacts: await listContacts() }));
+export const GET = route({}, async ({ user }) => ({ contacts: await listContacts(user.id) }));
 
 const contactBody = z.object({
   name: z.string().trim().min(1).max(160),
@@ -17,6 +17,6 @@ const contactBody = z.object({
 });
 export const POST = route({ body: contactBody }, async ({ user, body }) => {
   const id = newId();
-  await run("insert into crm_contacts (id, name, kind, email, phone, address, notes, created_by) values (?,?,?,?,?,?,?,?)", [id, body.name, body.kind, body.email ?? null, body.phone ?? null, body.address ?? null, body.notes ?? null, user.email]);
+  await run("insert into contacts (id, owner, name, kind, email, phone, address, notes, created_by) values (?,?,?,?,?,?,?,?,?)", [id, user.id, body.name, body.kind, body.email ?? null, body.phone ?? null, body.address ?? null, body.notes ?? null, user.email]);
   return { id };
 });

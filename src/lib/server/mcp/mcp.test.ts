@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ACCESS_USER } from "../auth";
 import { authorize, registerClient, token } from "./oauth";
 import { handleMessage } from "./server";
 
 beforeAll(() => {
   process.env.AUTH_SECRET = "test-secret-test-secret-test-secret";
-  process.env.ACCESS_CODE = "4242";
 });
 
+const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true };
 const redirect = "https://claude.ai/api/mcp/auth_callback";
 const challenge = (v: string) => createHash("sha256").update(v).digest("base64url");
 
@@ -18,13 +19,13 @@ describe("OAuth du connecteur Claude", () => {
     expect(await registerClient({})).toEqual({ error: "invalid_redirect_uri" });
   });
 
-  it("autorise avec le bon code d'accès, puis échange le code contre des jetons (PKCE)", async () => {
+  it("autorise l'utilisateur connecté, puis échange le code contre des jetons (PKCE)", async () => {
     const c = (await registerClient({ redirect_uris: [redirect] })) as { client_id: string };
     const verifier = "v".repeat(48);
     const base = { client_id: c.client_id, redirect_uri: redirect, response_type: "code", code_challenge: challenge(verifier), code_challenge_method: "S256", state: "s1" };
-    expect(await authorize({ ...base, code: "0000" }, "ip-test")).toMatchObject({ status: 401 });
-    expect(await authorize({ ...base, code: "4242", redirect_uri: "https://autre.example/cb" }, "ip-test")).toMatchObject({ status: 400 });
-    const ok = await authorize({ ...base, code: "4242" }, "ip-test");
+    expect(await authorize({ ...base, redirect_uri: "https://autre.example/cb" }, user)).toMatchObject({ status: 400 });
+    expect(await authorize({ ...base, code_challenge_method: "plain" }, user)).toMatchObject({ status: 400 });
+    const ok = await authorize(base, user);
     expect("redirectTo" in ok).toBe(true);
     const code = new URL((ok as { redirectTo: string }).redirectTo).searchParams.get("code")!;
     const bad = await token({ grant_type: "authorization_code", code, redirect_uri: redirect, client_id: c.client_id, code_verifier: "autre" });
@@ -38,7 +39,7 @@ describe("OAuth du connecteur Claude", () => {
 });
 
 describe("serveur MCP", () => {
-  const ctx = { origin: "https://vigie.test" };
+  const ctx = { origin: "https://vigie.test", user };
   it("répond à initialize en négociant la version du protocole", async () => {
     const r = await handleMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, ctx);
     expect(r?.result).toMatchObject({ protocolVersion: "2025-03-26", serverInfo: { name: "vigie" } });

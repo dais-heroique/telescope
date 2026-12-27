@@ -12,12 +12,12 @@ export interface AgencySettings {
 }
 const EMPTY: AgencySettings = { agence: "", agent: "", signature: "", logo: null, expediteur: "" };
 
-export async function getSettings(): Promise<AgencySettings> {
-  const r = await appQueryOne<{ value: string }>("select value from settings where key = 'agency'");
+export async function getSettings(owner: string): Promise<AgencySettings> {
+  const r = await appQueryOne<{ value: string }>("select value from agencies where owner = ?", [owner]);
   return r ? { ...EMPTY, ...JSON.parse(r.value) } : EMPTY;
 }
-export async function saveSettings(s: AgencySettings) {
-  await run("insert into settings (key, value) values ('agency', ?) on conflict (key) do update set value = excluded.value", [JSON.stringify(s)]);
+export async function saveSettings(owner: string, s: AgencySettings) {
+  await run("insert into agencies (owner, value) values (?, ?) on conflict (owner) do update set value = excluded.value", [owner, JSON.stringify(s)]);
 }
 
 export interface ParcelOwnerRow {
@@ -100,8 +100,8 @@ export async function resolveRecipients(rows: ParcelOwnerRow[]): Promise<Recipie
   });
 }
 
-export async function oppositionKeys(): Promise<Set<string>> {
-  return new Set((await appQuery<{ key: string }>("select key from opposition")).map((r) => r.key));
+export async function oppositionKeys(owner: string): Promise<Set<string>> {
+  return new Set((await appQuery<{ key: string }>("select key from oppositions where owner = ?", [owner])).map((r) => r.key));
 }
 
 export function varsFor(r: Recipient, s: AgencySettings, date = new Date()): LetterVars {
@@ -115,9 +115,9 @@ export function varsFor(r: Recipient, s: AgencySettings, date = new Date()): Let
 export interface BuiltLetter { recipient: Recipient; subject: string; paragraphs: string[]; vars: LetterVars }
 
 /** Déduplique par destinataire+adresse, écarte la liste d'opposition (adresse du bien OU adresse du destinataire). */
-export async function buildLetters(rows: ParcelOwnerRow[], tpl: { subject: string | null; body: string }, s: AgencySettings) {
+export async function buildLetters(owner: string, rows: ParcelOwnerRow[], tpl: { subject: string | null; body: string }, s: AgencySettings) {
   const recipients = await resolveRecipients(rows);
-  const opposed = await oppositionKeys();
+  const opposed = await oppositionKeys(owner);
   const seen = new Set<string>();
   const letters: { recipient: Recipient; vars: LetterVars; subject: string; body: string }[] = [];
   let excludedOpposition = 0;

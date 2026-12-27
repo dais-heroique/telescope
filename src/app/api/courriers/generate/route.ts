@@ -23,7 +23,7 @@ const csvCell = (v: string) => (/[;"\n\r]/.test(v) || /^[=+\-@]/.test(v) ? `"${(
 
 /** Génère les courriers (un par propriétaire, dédoublonnés, liste d'opposition respectée) : PDF, CSV de publipostage ou simple aperçu. */
 export const POST = route({ body }, async ({ user, body }) => {
-  const tpl = await appQueryOne<{ id: string; subject: string | null; body: string }>("select id, subject, body from letter_templates where id = ?", [body.templateId]);
+  const tpl = await appQueryOne<{ id: string; subject: string | null; body: string }>("select id, subject, body from templates where id = ? and owner = ?", [body.templateId, user.id]);
   if (!tpl) return NextResponse.json({ error: "modèle introuvable" }, { status: 404 });
 
   let rows: ParcelOwnerRow[];
@@ -37,8 +37,8 @@ export const POST = route({ body }, async ({ user, body }) => {
   } else return NextResponse.json({ error: "aucune sélection" }, { status: 400 });
   if (!rows.length) return NextResponse.json({ error: "aucun bien dans la sélection" }, { status: 400 });
 
-  const settings = await getSettings();
-  const { letters, excludedOpposition, duplicates } = await buildLetters(rows, tpl, settings);
+  const settings = await getSettings(user.id);
+  const { letters, excludedOpposition, duplicates } = await buildLetters(user.id, rows, tpl, settings);
   if (body.format === "preview") {
     return { selected: rows.length, letters: letters.length, excludedOpposition, duplicates, sample: letters[0] ? { destinataire: letters[0].recipient.destinataire, adresse: letters[0].recipient.ligneAdresse, subject: letters[0].subject, body: letters[0].body } : null };
   }
@@ -46,7 +46,7 @@ export const POST = route({ body }, async ({ user, body }) => {
 
   const batch = newId();
   for (const l of letters) {
-    await run("insert into mail_history (id, batch_id, idu, template_id, recipient, address, kind, created_by) values (?,?,?,?,?,?,?,?)", [newId(), batch, l.recipient.idu, tpl.id, l.recipient.destinataire, l.recipient.ligneAdresse, body.format, user.email]);
+    await run("insert into mailings (id, owner, batch_id, idu, template_id, recipient, address, kind, created_by) values (?,?,?,?,?,?,?,?,?)", [newId(), user.id, batch, l.recipient.idu, tpl.id, l.recipient.destinataire, l.recipient.ligneAdresse, body.format, user.email]);
   }
   const stamp = new Date().toISOString().slice(0, 10);
   const headers = { "X-Letters": String(letters.length), "X-Excluded": String(excludedOpposition), "X-Duplicates": String(duplicates) };

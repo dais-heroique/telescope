@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { accessCodeOk, ACCESS_USER, signJwt, verifyJwt } from "../auth";
+import { resolveUser, signJwt, verifyJwt, type User } from "../auth";
 
 /**
- * OAuth 2.1 sans état pour le connecteur Claude (MCP) : aucune base de données, tout est dans des jetons signés (AUTH_SECRET).
+ * OAuth 2.1 sans état pour le connecteur Claude (MCP) : tout est dans des jetons signés (AUTH_SECRET), annulés avec les sessions du compte.
  *  - le client (Claude) s'enregistre dynamiquement : son client_id est un jeton signé contenant ses adresses de retour ;
- *  - la personne saisit le code d'accès de VIGIE sur la page d'autorisation → code d'autorisation signé (5 min, PKCE S256) ;
+ *  - la personne, connectée à VIGIE, autorise Claude → code d'autorisation signé (5 min, PKCE S256) lié à son compte ;
  *  - échange code → jeton d'accès (7 jours) + jeton de renouvellement (180 jours).
  */
 const SCOPE = "vigie";
@@ -46,9 +46,6 @@ export async function registerClient(body: unknown) {
   };
 }
 
-// Limite des essais de code d'accès (par instance serveur) : 8 erreurs par 10 minutes et par adresse IP.
-const fails = new Map<string, { n: number; reset: number }>();
-
 export interface AuthorizeInput {
   client_id?: string;
   redirect_uri?: string;
@@ -56,27 +53,16 @@ export interface AuthorizeInput {
   code_challenge?: string;
   code_challenge_method?: string;
   state?: string;
-  code?: string;
 }
 
-/** Vérifie la demande d'autorisation et le code d'accès saisi ; renvoie l'adresse de retour (avec le code d'autorisation) ou une erreur. */
-export async function authorize(input: AuthorizeInput, ip: string): Promise<{ redirectTo: string } | { error: string; status: number }> {
+/** Vérifie la demande d'autorisation pour l'utilisateur connecté ; renvoie l'adresse de retour (avec le code d'autorisation) ou une erreur. */
+export async function authorize(input: AuthorizeInput, user: User, version?: number): Promise<{ redirectTo: string } | { error: string; status: number }> {
   const client = input.client_id ? await verifyJwt(input.client_id, "mcp-client") : null;
   const ru = (client?.ru as string[] | undefined) ?? [];
   if (!client || !input.redirect_uri || !ru.includes(input.redirect_uri)) return { error: "Demande d'autorisation invalide (client inconnu).", status: 400 };
   if (input.response_type !== "code" || !input.code_challenge || input.code_challenge_method !== "S256") return { error: "Demande d'autorisation invalide (PKCE S256 requis).", status: 400 };
 
-  const now = Date.now();
-  const f = fails.get(ip);
-  if (f && f.reset > now && f.n >= 8) return { error: "Trop d'essais, réessayez dans quelques minutes.", status: 429 };
-  if (!input.code || !accessCodeOk(input.code.trim())) {
-    fails.set(ip, f && f.reset > now ? { n: f.n + 1, reset: f.reset } : { n: 1, reset: now + 10 * 60_000 });
-    await new Promise((r) => setTimeout(r, 500));
-    return { error: "Code d'accès incorrect.", status: 401 };
-  }
-  fails.delete(ip);
-
-  const code = await signJwt("mcp-code", { cid: input.client_id, ru: input.redirect_uri, cc: input.code_challenge }, "5m");
+  const code = await signJwt("mcp-code", { sub: user.id, sv: version, cid: input.client_id, ru: input.redirect_uri, cc: input.code_challenge }, "5m");
   const url = new URL(input.redirect_uri);
   url.searchParams.set("code", code);
   if (input.state) url.searchParams.set("state", input.state);
@@ -85,10 +71,11 @@ export async function authorize(input: AuthorizeInput, ip: string): Promise<{ re
 
 const b64url = (buf: Buffer) => buf.toString("base64url");
 
-async function issueTokens(clientId: string) {
+async function issueTokens(grant: { sub?: string; sv?: unknown; cid?: unknown }) {
+  const claims = { sub: grant.sub, sv: grant.sv, cid: grant.cid };
   const [access_token, refresh_token] = await Promise.all([
-    signJwt("mcp-access", { sub: ACCESS_USER, cid: clientId }, `${ACCESS_TTL_S}s`),
-    signJwt("mcp-refresh", { sub: ACCESS_USER, cid: clientId }, "180d"),
+    signJwt("mcp-access", claims, `${ACCESS_TTL_S}s`),
+    signJwt("mcp-refresh", claims, "180d"),
   ]);
   return { access_token, token_type: "Bearer", expires_in: ACCESS_TTL_S, refresh_token, scope: SCOPE };
 }
@@ -103,21 +90,23 @@ export async function token(params: Record<string, string>): Promise<{ body: Rec
     if (params.client_id && params.client_id !== code.cid) return err("invalid_client", 401);
     const verifier = params.code_verifier ?? "";
     if (!verifier || b64url(createHash("sha256").update(verifier).digest()) !== code.cc) return err("invalid_grant");
-    return { body: await issueTokens(String(code.cid)), status: 200 };
+    if (!(await resolveUser(code.sub, code.sv))) return err("invalid_grant");
+    return { body: await issueTokens(code), status: 200 };
   }
   if (params.grant_type === "refresh_token") {
     const r = params.refresh_token ? await verifyJwt(params.refresh_token, "mcp-refresh") : null;
     if (!r) return err("invalid_grant");
-    return { body: await issueTokens(String(r.cid)), status: 200 };
+    if (!(await resolveUser(r.sub, r.sv))) return err("invalid_grant");
+    return { body: await issueTokens(r), status: 200 };
   }
   return err("unsupported_grant_type");
 }
 
-/** Jeton d'accès présenté par Claude sur /api/mcp. */
-export async function bearerOk(req: NextRequest): Promise<boolean> {
-  const h = req.headers.get("authorization") ?? "";
-  const m = /^Bearer\s+(.+)$/i.exec(h);
-  return Boolean(m && (await verifyJwt(m[1]!, "mcp-access")));
+/** Jeton d'accès présenté par Claude sur /api/mcp → utilisateur, ou `null`. */
+export async function bearerUser(req: NextRequest): Promise<User | null> {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "");
+  const t = m ? await verifyJwt(m[1]!, "mcp-access") : null;
+  return t ? resolveUser(t.sub, t.sv) : null;
 }
 
 export const authServerMetadata = (origin: string) => ({

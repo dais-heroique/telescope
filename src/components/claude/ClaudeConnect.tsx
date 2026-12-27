@@ -51,7 +51,7 @@ export function ClaudeConnect() {
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li>Ouvrez <strong>claude.ai</strong> (ou l&apos;application Claude) → <strong>Paramètres</strong> → <strong>Connecteurs</strong>.</li>
           <li>Choisissez <strong>Ajouter un connecteur personnalisé</strong>, donnez-lui le nom « VIGIE » et collez l&apos;adresse ci-dessus.</li>
-          <li>Claude ouvre une page VIGIE : saisissez votre <strong>code d&apos;accès</strong> puis <strong>Autoriser Claude</strong>.</li>
+          <li>Claude ouvre une page VIGIE : connectez-vous si besoin, puis cliquez sur <strong>Autoriser Claude</strong>.</li>
           <li>Dans une conversation, ouvrez le menu des outils et <strong>activez VIGIE</strong>. Posez ensuite vos questions en langage courant.</li>
         </ol>
         <p className="mt-2 text-xs text-muted-foreground">
@@ -82,7 +82,7 @@ export function ClaudeConnect() {
         <p className="mb-1 font-medium text-foreground">À savoir</p>
         <ul className="list-disc space-y-1 pl-4">
           <li>Les informations que Claude consulte (résultats de recherche, fiches, notes du CRM) sont intégrées à votre conversation avec Claude : elles sont donc traitées par Anthropic selon les conditions de votre compte Claude.</li>
-          <li>L&apos;accès se retire à tout moment depuis les paramètres de Claude (Connecteurs → VIGIE → Retirer). Changer le code d&apos;accès de VIGIE ne retire pas un accès déjà accordé : retirez-le dans Claude.</li>
+          <li>L&apos;accès se retire à tout moment depuis les paramètres de Claude (Connecteurs → VIGIE → Retirer). Avec un compte, changer votre mot de passe ou déconnecter vos autres appareils le retire aussi.</li>
           <li>Le score de probabilité de vente est une estimation, pas une certitude. Vérifiez les informations avant toute démarche.</li>
         </ul>
       </section>

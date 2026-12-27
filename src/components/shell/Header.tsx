@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { BarChart3, Command, PanelLeft, KanbanSquare, LogOut, Mail, Moon, Sparkles, Sun } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { BarChart3, Command, PanelLeft, KanbanSquare, Mail, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { MODULE_LIST } from "@/config/modules";
@@ -12,11 +11,6 @@ import { useUi } from "@/lib/store";
 export function Header() {
   const { resolvedTheme, setTheme } = useTheme();
   const { module, setModule, setPaletteOpen, toggleLeft } = useUi();
-  const router = useRouter();
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-  }
   return (
     <header className="z-30 flex h-12 shrink-0 items-center gap-3 border-b bg-card px-3">
       <Button variant="ghost" size="icon" aria-label="Afficher/masquer le panneau" title="Afficher/masquer le panneau" onClick={toggleLeft}>
@@ -56,8 +50,8 @@ export function Header() {
         <Button asChild variant="ghost" size="icon" aria-label="CRM" title="CRM">
           <Link href="/crm"><KanbanSquare /></Link>
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Se déconnecter" onClick={logout}>
-          <LogOut />
+        <Button asChild variant="ghost" size="icon" aria-label="Mon compte" title="Mon compte">
+          <Link href="/compte"><UserRound /></Link>
         </Button>
         <Button variant="ghost" size="icon" aria-label="Changer de thème" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
           <Sun className="hidden size-4 dark:block" />

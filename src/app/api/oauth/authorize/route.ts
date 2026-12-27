@@ -1,14 +1,19 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { authorize, type AuthorizeInput } from "@/lib/server/mcp/oauth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { route } from "@/lib/server/api";
+import { sessionAccount } from "@/lib/server/accounts";
+import { ACCESS_USER, authDisabled } from "@/lib/server/auth";
+import { authorize } from "@/lib/server/mcp/oauth";
 
 export const runtime = "nodejs";
 
-/** Reçoit le formulaire de la page d'autorisation (code d'accès saisi) ; répond par l'adresse de retour vers Claude. */
-export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as AuthorizeInput | null;
-  if (!body) return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "?";
-  const out = await authorize(body, ip);
+const field = z.string().max(4000).optional();
+const body = z.object({ client_id: field, redirect_uri: field, response_type: field, code_challenge: field, code_challenge_method: field, state: field });
+
+/** Accord donné par la personne connectée sur la page d'autorisation ; répond par l'adresse de retour vers Claude. */
+export const POST = route({ body }, async ({ user, body }) => {
+  const version = user.id === ACCESS_USER || authDisabled() ? undefined : (await sessionAccount(user.id))?.session_version;
+  const out = await authorize(body, user, version);
   if ("error" in out) return NextResponse.json({ error: out.error }, { status: out.status });
-  return NextResponse.json({ redirectTo: out.redirectTo });
-}
+  return { redirectTo: out.redirectTo };
+});
