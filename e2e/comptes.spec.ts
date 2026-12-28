@@ -6,10 +6,10 @@ import { expect, test } from "@playwright/test";
 test("accueil → inscription → paiement → changement d'offre → mot de passe → suppression du compte", async ({ page }) => {
   const email = process.env.E2E_EMAIL ?? `essai-${Date.now()}@exemple.fr`;
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("avant l'annonce");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("prospection immobilière");
   await page.getByText("Terrains sans bâtiment").click();
   await expect(page.getByText("59 parcelles sur 485")).toBeVisible();
-  await page.getByRole("link", { name: "Essayer 7 jours gratuitement" }).first().click();
+  await page.getByRole("link", { name: "Essai gratuit 7 jours" }).first().click();
 
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill("court");
@@ -31,7 +31,7 @@ test("accueil → inscription → paiement → changement d'offre → mot de pas
   await expect(page.getByText("essai 7")).toBeVisible();
   await expect(page.getByText("price_essentiel")).toBeVisible();
   await page.getByRole("button", { name: "Valider" }).click();
-  await expect(page.getByRole("heading", { name: "Votre essai gratuit commence" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Votre essai gratuit a commencé" })).toBeVisible();
   await page.goto("/carte");
   await expect(page).toHaveURL(/\/departements$/); // un seul département, à choisir d'abord
   await page.getByLabel("Chercher un département").fill("haute sav");

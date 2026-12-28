@@ -119,8 +119,8 @@ export function Nouvelle({ depart, prete }: { depart: string[]; prete: boolean }
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-6">
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
-      <h1 className="titre mt-2 text-4xl font-bold">Que peut-on construire ici ?</h1>
-      <p className="mt-3 max-w-[65ch] leading-relaxed text-muted-foreground">Choisissez un terrain. Conforva lit le règlement d&apos;urbanisme, relève les contraintes et compare jusqu&apos;à trois projets, avec plans et surfaces. Comptez une à quatre minutes.</p>
+      <h1 className="titre mt-2 text-4xl font-bold">Étude de faisabilité</h1>
+      <p className="mt-3 max-w-[65ch] leading-relaxed text-muted-foreground">Sélectionnez un terrain. Conforva analyse le règlement du PLU et les contraintes, puis compare jusqu&apos;à trois projets avec plans et surfaces. L&apos;étude prend une à quatre minutes.</p>
       {!prete && <p className="mt-5 rounded-lg border bg-muted px-4 py-3 text-sm">Les études ouvrent bientôt. Vous pouvez déjà préparer votre terrain.</p>}
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -145,7 +145,7 @@ export function Nouvelle({ depart, prete }: { depart: string[]; prete: boolean }
               <p className="mt-1 text-sm text-muted-foreground">Cliquez sur une parcelle voisine pour l&apos;ajouter, ou sur une parcelle verte pour la retirer.</p>
             </div>
           ) : (
-            <div className="mt-4 grid h-64 place-items-center rounded-lg border border-dashed px-6 text-center text-sm text-muted-foreground">{charge ? <Loader2 className="size-5 animate-spin" /> : "Cherchez une adresse, ou ouvrez une fiche sur la carte et choisissez « Que peut-on construire ? »."}</div>
+            <div className="mt-4 grid h-64 place-items-center rounded-lg border border-dashed px-6 text-center text-sm text-muted-foreground">{charge ? <Loader2 className="size-5 animate-spin" /> : "Cherchez une adresse, ou ouvrez une fiche sur la carte et choisissez « Étude de faisabilité »."}</div>
           )}
           {souci && <div className="mt-3"><FormError>{souci}</FormError></div>}
         </section>

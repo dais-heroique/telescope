@@ -11,7 +11,7 @@ export function PlanInteractif({ criteres, total, children }: { criteres: Criter
   return (
     <div className="plan" data-k={k}>
       <fieldset className="mb-3">
-        <legend className="mb-2 text-sm text-muted-foreground">Essayez sur un vrai quartier d&apos;Annecy</legend>
+        <legend className="mb-2 text-sm text-muted-foreground">Exemple sur un quartier d&apos;Annecy</legend>
         <div className="flex flex-wrap gap-1.5">
           {criteres.map((c) => (
             <label key={c.id} className="cursor-pointer rounded-md border bg-card px-3 py-1.5 text-sm transition-colors hover:border-beacon has-checked:border-beacon has-checked:bg-beacon has-checked:text-beacon-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2">

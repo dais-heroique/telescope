@@ -8,7 +8,7 @@ import { iaPrete } from "@/lib/server/faisabilite/ia";
 export const metadata: Metadata = { title: "Études de faisabilité" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const user = await getUser();
-  if (!couvre(user?.plan, "ultime")) return <Reserve min="ultime" bientot={!iaPrete()} title="Que peut-on construire ici ?">Choisissez un terrain : Conforva lit le règlement d&apos;urbanisme, relève les contraintes et compare jusqu&apos;à trois projets, avec plan de masse, volumes, surfaces et nombre de logements. Le tout dans un PDF à votre nom.</Reserve>;
+  if (!couvre(user?.plan, "ultime")) return <Reserve min="ultime" bientot={!iaPrete()} title="Étude de faisabilité">Sélectionnez un terrain. Conforva analyse le règlement du PLU et les contraintes, puis compare jusqu&apos;à trois projets : plan de masse, volumes, surfaces et nombre de logements. L&apos;étude se télécharge en PDF à votre nom.</Reserve>;
   const { p } = await searchParams;
   return <Nouvelle prete={iaPrete()} depart={(p ?? "").split(",").filter((i) => /^[0-9A-Z]{14}$/.test(i)).slice(0, 10)} />;
 }

@@ -72,7 +72,7 @@ export function RegisterForm({ next }: { next: string | null }) {
 
   if (sent)
     return (
-      <AuthCard title="Regardez vos e-mails" intro={<>Nous avons écrit à <strong className="text-foreground">{v.email}</strong>. Cliquez sur le lien reçu pour ouvrir votre compte. Pensez à regarder dans les indésirables.</>}>
+      <AuthCard title="Vérifiez votre boîte mail" intro={<>Un e-mail a été envoyé à <strong className="text-foreground">{v.email}</strong>. Cliquez sur le lien pour activer votre compte. Pensez à vérifier vos courriers indésirables.</>}>
         <Button asChild variant="outline"><Link href={withNext("/login", next)}>Aller à la connexion</Link></Button>
       </AuthCard>
     );
@@ -81,7 +81,7 @@ export function RegisterForm({ next }: { next: string | null }) {
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="Nom (facultatif)" name="name" autoComplete="name" maxLength={80} value={v.name} onChange={set("name")} />
         <Field label="Adresse e-mail" name="email" type="email" autoComplete="email" required value={v.email} onChange={set("email")} error={field("email")} />
-        <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" required value={v.password} onChange={set("password")} hint={`${PASSWORD_MIN} caractères au minimum. Une phrase courte convient très bien.`} error={local ?? field("password")} />
+        <Field label="Mot de passe" name="password" type="password" autoComplete="new-password" required value={v.password} onChange={set("password")} hint={`${PASSWORD_MIN} caractères au minimum. Vous pouvez utiliser une phrase courte.`} error={local ?? field("password")} />
         <FormError>{error}</FormError>
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Création…" : "Créer mon compte"}</Button>
         <p className="text-xs text-muted-foreground">Votre adresse sert uniquement à gérer votre compte. <Link href="/confidentialite" className="underline underline-offset-4">Confidentialité</Link></p>
@@ -96,7 +96,7 @@ export function ForgotForm({ available }: { available: boolean }) {
   const { busy, submit, error } = useSubmit();
   const back = <p><Link href="/login">Retour à la connexion</Link></p>;
   if (!available) return <AuthCard title="Mot de passe oublié" intro="La réinitialisation par e-mail n'est pas encore disponible." footer={back}>{null}</AuthCard>;
-  if (sent) return <AuthCard title="Regardez vos e-mails" intro={<>Si un compte existe avec <strong className="text-foreground">{email}</strong>, vous allez recevoir un lien pour choisir un nouveau mot de passe. Il est valable 1 heure.</>} footer={back}>{null}</AuthCard>;
+  if (sent) return <AuthCard title="Vérifiez votre boîte mail" intro={<>Si un compte existe avec <strong className="text-foreground">{email}</strong>, vous allez recevoir un lien pour choisir un nouveau mot de passe. Il est valable 1 heure.</>} footer={back}>{null}</AuthCard>;
   return (
     <AuthCard title="Mot de passe oublié" intro="Indiquez votre adresse : nous vous envoyons un lien pour en choisir un nouveau." footer={back}>
       <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if ((await submit("/api/auth/forgot", { email })).ok) setSent(true); }}>

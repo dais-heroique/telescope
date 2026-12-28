@@ -49,13 +49,13 @@ export default async function Page({ searchParams }: P) {
           <>
             <Actualiser />
             <h1 className="titre text-4xl font-bold">Paiement en cours de confirmation</h1>
-            <p className="mt-3 text-muted-foreground" role="status">Votre banque valide le paiement. Cette page se met à jour toute seule.</p>
+            <p className="mt-3 text-muted-foreground" role="status">Votre banque valide le paiement. Cette page s&apos;actualise automatiquement.</p>
           </>
         ) : plan ? (
           <>
-            <h1 className="titre text-4xl font-bold">{sp.retour === "paiement" ? finEssai ? "Votre essai gratuit commence" : "C'est payé, bienvenue" : `Vous avez l'offre ${offre(plan).nom}`}</h1>
+            <h1 className="titre text-4xl font-bold">{sp.retour === "paiement" ? finEssai ? "Votre essai gratuit a commencé" : "Paiement confirmé" : `Vous avez l'offre ${offre(plan).nom}`}</h1>
             <p className="mt-3 text-muted-foreground">
-              {partage ? "Le code d'accès ouvre toutes les fonctions, sans abonnement." : finEssai ? `Gratuit jusqu'au ${finEssai}, puis ${offre(plan).prix} € par mois. Si vous arrêtez avant, vous ne payez rien.` : sp.retour === "paiement" ? `L'offre ${offre(plan).nom} est active. Vous recevez la facture par e-mail ou depuis la gestion de l'abonnement.` : null}
+              {partage ? "Le code d'accès ouvre toutes les fonctions, sans abonnement." : finEssai ? `Gratuit jusqu'au ${finEssai}, puis ${offre(plan).prix} € par mois. Si vous annulez avant, rien n'est prélevé.` : sp.retour === "paiement" ? `L'offre ${offre(plan).nom} est active. Vous recevez la facture par e-mail ou depuis la gestion de l'abonnement.` : null}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               {aChoisir
@@ -69,7 +69,7 @@ export default async function Page({ searchParams }: P) {
         ) : (
           <>
             <h1 className="titre text-4xl font-bold sm:text-5xl">Choisissez votre offre</h1>
-            <p className="mt-3 text-muted-foreground">{essai ? `${ESSAI_JOURS} jours gratuits pour essayer. Si vous arrêtez avant la fin, vous ne payez rien.` : "Sans engagement : vous pouvez changer d'offre ou arrêter à tout moment."}</p>
+            <p className="mt-3 text-muted-foreground">{essai ? `${ESSAI_JOURS} jours d'essai gratuit. Si vous annulez avant la fin, rien n'est prélevé.` : "Sans engagement : vous pouvez changer d'offre ou arrêter à tout moment."}</p>
           </>
         )}
         {!partage && !attente && (
@@ -88,7 +88,7 @@ export default async function Page({ searchParams }: P) {
                 )
               }
             />
-            <p className="mt-5 text-sm text-muted-foreground">{essai ? "Votre carte est demandée au départ, le premier paiement a lieu à la fin de l'essai. " : ""}Paiement sur la page sécurisée de Stripe. Conforva ne voit pas votre numéro de carte.</p>
+            <p className="mt-5 text-sm text-muted-foreground">{essai ? "Votre carte est demandée à l'inscription, le premier paiement a lieu à la fin de l'essai. " : ""}Paiement sur la page sécurisée de Stripe. Conforva ne voit pas votre numéro de carte.</p>
           </div>
         )}
       </main>

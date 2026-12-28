@@ -20,10 +20,10 @@ function Echange({ question, children }: { question: string; children: React.Rea
 
 const EXEMPLES = [
   {
-    id: "biens", titre: "Trouver des immeubles",
+    id: "biens", titre: "Recherche d'immeubles",
     contenu: (
       <Echange question="Trouve-moi à Annecy les immeubles qui appartiennent à une seule société, avec au moins un logement classé F ou G.">
-        <p>J&apos;en ai trouvé 7. En voici trois, avec leur note de probabilité de vente sur 100 :</p>
+        <p>7 immeubles correspondent. Voici trois d&apos;entre eux, avec leur score de probabilité de vente sur 100 :</p>
         <ul className="mt-4 divide-y border-y">
           {IMMEUBLES.map(([qui, terrain, logements, annee, dpe, note]) => (
             <li key={terrain} className="flex items-center gap-4 py-3">
@@ -36,28 +36,28 @@ const EXEMPLES = [
             </li>
           ))}
         </ul>
-        <p className="mt-4">Je peux ouvrir la fiche de chacun ou les ajouter à votre suivi.</p>
+        <p className="mt-4">Voulez-vous que je les ajoute à votre CRM ?</p>
       </Echange>
     ),
   },
   {
-    id: "marche", titre: "Étudier un marché",
+    id: "marche", titre: "Prix du marché",
     contenu: (
       <Echange question="Comment évoluent les prix à Thonon-les-Bains ?">
-        <p>Ils montent. Voici les prix médians au m², calculés sur les ventes enregistrées :</p>
+        <p>Les prix sont en hausse. Prix médians au m² d&apos;après les ventes DVF :</p>
         <table className="mt-4 w-full border-y text-left tabular-nums">
           <thead className="text-sm text-muted-foreground"><tr><th className="py-2 font-normal">Année</th><th className="py-2 text-right font-normal">Appartements</th><th className="py-2 text-right font-normal">Maisons</th></tr></thead>
           <tbody className="divide-y border-t">{PRIX.map(([a, b, c]) => <tr key={a}><td className="py-2.5">{a}</td><td className="py-2.5 text-right font-medium">{b}</td><td className="py-2.5 text-right font-medium">{c}</td></tr>)}</tbody>
         </table>
-        <p className="mt-4">Entre 2021 et 2025, les appartements ont pris environ 11 % et les maisons 15 %.</p>
+        <p className="mt-4">Entre 2021 et 2025, la hausse est d&apos;environ 11 % pour les appartements et 15 % pour les maisons.</p>
       </Echange>
     ),
   },
   {
-    id: "suivi", titre: "Tenir votre suivi",
+    id: "suivi", titre: "Suivi des dossiers",
     contenu: (
-      <Echange question="Ajoute le premier immeuble à mon suivi, avec une note et un rappel lundi.">
-        <p>C&apos;est fait. Dans votre suivi Conforva :</p>
+      <Echange question="Ajoute le premier immeuble à mon CRM, avec une note et un rappel lundi.">
+        <p>C&apos;est fait :</p>
         <ul className="mt-4 divide-y border-y">
           <li className="py-3"><span className="block font-medium">Bien ajouté</span><span className="text-sm text-muted-foreground">Étape « À prospecter »</span></li>
           <li className="py-3"><span className="block font-medium">Note enregistrée</span><span className="text-sm text-muted-foreground">5 logements, un seul propriétaire, étiquette G.</span></li>

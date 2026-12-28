@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 const EXEMPLES = [
   "Trouve-moi à Annecy les immeubles entiers détenus par une société, avec un DPE F ou G, et classe-les.",
   "Fais-moi l'étude de marché de Thonon-les-Bains.",
-  "Ajoute la parcelle 74010000BY0129 à mon suivi, avec une relance le 15 du mois prochain.",
+  "Ajoute la parcelle 74010000BY0129 à mon CRM, avec une relance le 15 du mois prochain.",
 ];
 
 /** Lien officiel de Claude : ouvre l'ajout du connecteur avec le nom et l'adresse déjà remplis. */
@@ -19,11 +19,11 @@ export function ClaudeConnect({ url }: { url: string }) {
     <main className="mx-auto max-w-2xl px-5 py-6">
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
       <h1 className="titre mt-2 text-4xl font-bold">Connecter Claude</h1>
-      <p className="mt-3 max-w-[60ch] leading-relaxed text-muted-foreground">Claude pourra chercher des biens, lire les fiches et tenir votre suivi quand vous le lui demandez.</p>
+      <p className="mt-3 max-w-[60ch] leading-relaxed text-muted-foreground">Une fois connecté, Claude peut chercher des biens, consulter les fiches et mettre à jour votre CRM à votre demande.</p>
       <Button asChild size="lg" className="mt-6"><a href={lienClaude(url)} target="_blank" rel="noopener">Connecter Claude</a></Button>
-      <p className="mt-3 max-w-[60ch] text-sm text-muted-foreground">Claude s&apos;ouvre avec tout déjà rempli. Connectez-vous à votre compte Claude, cliquez sur « Ajouter », puis sur « Autoriser Claude ».</p>
+      <p className="mt-3 max-w-[60ch] text-sm text-muted-foreground">La page de Claude s&apos;ouvre avec les champs déjà remplis. Connectez-vous à votre compte Claude, cliquez sur « Ajouter », puis sur « Autoriser Claude ».</p>
 
-      <h2 className="mt-10 font-semibold">Ensuite, demandez par exemple</h2>
+      <h2 className="mt-10 font-semibold">Exemples de demandes</h2>
       <ul className="mt-3 divide-y border-y">
         {EXEMPLES.map((e) => <li key={e} className="py-3 leading-relaxed">{e}</li>)}
       </ul>

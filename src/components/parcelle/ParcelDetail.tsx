@@ -85,7 +85,7 @@ function SyntheseTab({ base }: { base: ParcelBase }) {
   return (
     <div className="space-y-3">
       <Aerial base={base} />
-      <Button asChild className="w-full"><Link href={`/faisabilite?p=${base.idu}`}><DraftingCompass /> Que peut-on construire ?</Link></Button>
+      <Button asChild className="w-full"><Link href={`/faisabilite?p=${base.idu}`}><DraftingCompass /> Étude de faisabilité</Link></Button>
       <div className="flex flex-wrap gap-1.5">
         <Button asChild size="sm" variant="outline"><a href={base.links.streetView} target="_blank" rel="noreferrer"><MapPin /> Street View</a></Button>
         <Button asChild size="sm" variant="outline"><a href={base.links.geoportail} target="_blank" rel="noreferrer"><ExternalLink /> Géoportail</a></Button>
