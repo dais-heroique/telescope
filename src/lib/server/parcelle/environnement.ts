@@ -30,7 +30,8 @@ export async function getEnvironnement(base: ParcelBase, radius = 800): Promise<
   try {
     const sets = await cached(`overpass:${lon.toFixed(4)},${lat.toFixed(4)}:${radius}`, 14 * 86400, async () => {
       const q = `[out:json][timeout:15];(${CATS.map((c) => `nwr(around:${radius},${lat},${lon})${c.filter};`).join("")});out center tags;`;
-      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(12000) });
+      // Overpass répond 406 sans User-Agent identifiable
+      const res = await fetch(url, { method: "POST", headers: { "User-Agent": "parcel-info/1.0" }, body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(12000) });
       if (!res.ok) throw new Error(`Overpass ${res.status}`);
       const all = (await res.json()) as Osm;
       // on répartit les éléments par catégorie d'après leurs tags
