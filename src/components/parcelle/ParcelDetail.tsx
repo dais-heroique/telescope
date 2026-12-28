@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DPE_COLORS } from "@/config/layers";
+import { DpeChip } from "./DpeChip";
 import { MailDialog } from "@/components/courriers/MailDialog";
 import { useAcces, useOffre } from "@/components/offres/contexte";
 import { HorsOffre } from "@/components/offres/HorsOffre";
@@ -43,11 +43,6 @@ const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
     <dd className="text-right font-medium">{v}</dd>
   </div>
 );
-
-export function DpeChip({ label }: { label: string }) {
-  const c = DPE_COLORS[label as keyof typeof DPE_COLORS] ?? "#98a2b3";
-  return <span className="inline-grid size-6 place-items-center rounded text-xs font-bold text-black" style={{ background: c }}>{label}</span>;
-}
 
 // ───────────────────────── Synthèse ─────────────────────────
 function Aerial({ base }: { base: ParcelBase }) {

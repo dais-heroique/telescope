@@ -80,7 +80,7 @@ const searchArgs = z
     rayon_m: z.number().min(50).max(3000).optional().describe("Rayon en mètres autour du centre (50 à 3000)"),
     insee: z.string().regex(/^(\d{5}|2[AB]\d{3})$/).optional().describe("Code INSEE de la commune à explorer"),
     filtres: filtersSchema.optional().describe(
-      "Filtres combinables : usages (« Résidentiel individuel », « Résidentiel collectif », « Tertiaire »…), surfParcelle/emprise/surfLibre [min,max] en m², prix/prixM2 [min,max], venduApres/venduAvant (AAAA-MM-JJ), detention [min,max] années, dpe ['D'…], plu ['U','AU','A','N'], annee [min,max] construction, logements [min,max], pm ('oui'|'non'|'societes'), pmNom, pmForme, copro ('oui'|'non'), scoreMin (0–100), flags (passoire = DPE F/G ; divisible = maison dont le jardin forme un lot détachable ≥ 500 m² accessible depuis la voie ; monopropriete = immeuble ≥ 3 logements détenu par une seule société, sans copropriété ; dent_creuse = terrain nu en zone U entouré de bâti, avec façade sur voie).",
+      "Filtres combinables : usages (« Résidentiel individuel », « Résidentiel collectif », « Tertiaire »…), surfParcelle/emprise/surfLibre [min,max] en m², prix/prixM2 [min,max], venduApres/venduAvant (AAAA-MM-JJ), detention [min,max] années, dpe ['D'…], plu ['U','AU','A','N'], annee [min,max] construction, logements [min,max], pm ('oui'|'non'|'societes'), pmNom, pmForme, copro ('oui'|'non'), scoreMin (0–100), flags (passoire = au moins un logement avec un DPE F ou G valide, le dernier DPE peut être meilleur ; divisible = maison dont le jardin forme un lot détachable ≥ 500 m² accessible depuis la voie ; monopropriete = immeuble ≥ 3 logements détenu par une seule société, sans copropriété ; dent_creuse = terrain nu en zone U entouré de bâti, avec façade sur voie).",
     ),
     tri: z.enum(ORDERS).default("score").describe("Tri : score (probabilité de vente), surface, prix, vente (récente), detention, logements"),
     limite: z.number().int().min(1).max(50).default(20),
@@ -147,7 +147,7 @@ export const TOOLS: Tool[] = [
       if (!bbox) return { erreur: "Précisez une zone : bbox, centre + rayon_m, ou insee." };
       let res;
       try {
-        res = await searchParcels({ filters: a.filtres ?? {}, bbox, sort: a.tri, limit: a.limite, offset: 0 });
+        res = await searchParcels({ filters: a.filtres ?? {}, bbox, sort: a.tri, limit: a.limite, offset: 0 }, { insee: a.bbox || a.centre ? undefined : a.insee });
       } catch (e) {
         if (e instanceof ScopeBusy) return { erreur: "Données momentanément saturées, réessayez dans un instant." };
         throw e;
@@ -173,7 +173,7 @@ export const TOOLS: Tool[] = [
           zone_plu: r.plu_type,
           proprietaire_personne_morale: r.is_pm ? { nom: r.pm_denomination, forme: r.pm_forme } : null,
           copropriete: Boolean(r.is_copro),
-          signaux: [r.is_passoire && "passoire thermique", r.is_divisible && "divisible", r.is_monopropriete && "monopropriété", r.is_dent_creuse && "dent creuse"].filter(Boolean),
+          signaux: [r.is_passoire && "au moins un logement classé F ou G", r.is_divisible && "divisible", r.is_monopropriete && "monopropriété", r.is_dent_creuse && "dent creuse"].filter(Boolean),
           lon: r.lon,
           lat: r.lat,
           carte: carte(ctx, r.idu),

@@ -9,7 +9,7 @@ import { useOffre } from "@/components/offres/contexte";
 import { ReserveDialog, type Reservee } from "@/components/offres/ReserveDialog";
 import { couvre, type Plan } from "@/config/offres";
 import { Button } from "@/components/ui/button";
-import { DpeChip } from "@/components/parcelle/ParcelDetail";
+import { DpeChip } from "@/components/parcelle/DpeChip";
 import { ClustersDialog } from "@/components/promoteurs/ClustersDialog";
 import { MailDialog } from "@/components/courriers/MailDialog";
 import { crm, useCrmMutation } from "@/components/crm/hooks";
@@ -191,7 +191,7 @@ export function ResultsPanel() {
                 </span>
                 <span className="flex flex-wrap gap-1 text-[10px]">
                   {r.is_pm ? <span className="rounded bg-secondary px-1">{r.pm_denomination ?? "personne morale"}</span> : null}
-                  {r.is_passoire ? <span className="rounded bg-red-100 px-1 text-red-800">passoire</span> : null}
+                  {r.is_passoire ? <span className="rounded bg-red-100 px-1 text-red-800">logement F ou G</span> : null}
                   {r.is_monopropriete ? <span className="rounded bg-secondary px-1 text-secondary-foreground">monopropriété</span> : null}
                   {r.is_divisible ? <span className="rounded bg-secondary px-1 text-secondary-foreground">divisible</span> : null}
                   {r.is_dent_creuse ? <span className="rounded bg-secondary px-1 text-secondary-foreground">dent creuse</span> : null}

@@ -118,7 +118,7 @@ const FLAG_TEXT: Record<(typeof FLAGS)[number], [label: string, hint: string]> =
   divisible: ["Terrain à diviser", "Maison dont le jardin forme un lot d'au moins 500 m², accessible depuis la rue."],
   dent_creuse: ["Dent creuse", "Terrain vide en zone constructible, entouré de maisons et donnant sur la rue."],
   monopropriete: ["Immeuble à un seul propriétaire", "Trois logements ou plus, détenus par une seule société, sans copropriété."],
-  passoire: ["Logement énergivore", "Étiquette énergie F ou G."],
+  passoire: ["Logement énergivore", "Au moins un logement classé F ou G."],
 };
 const SCORES: [string, number][] = [["Au moins modérée", 30], ["Bonne", 45], ["Forte", 60]];
 const same = (a: Filters, b: Filters) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());

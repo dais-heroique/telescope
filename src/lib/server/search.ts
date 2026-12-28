@@ -60,7 +60,7 @@ function regionBBox(p: SearchParams): [number, number, number, number] | null {
  * Parcelles d'une zone (polygone dessiné ou emprise de la carte) satisfaisant les filtres.
  * 1) sélection des identifiants par plage de tuiles z16 (index) 2) filtres SQL 3) découpe exacte par polygone sur le centroïde.
  */
-export async function searchParcels<T = ListRow>(p: SearchParams, opts: { columns?: string; rawLimit?: number } = {}): Promise<SearchResult<T>> {
+export async function searchParcels<T = ListRow>(p: SearchParams, opts: { columns?: string; rawLimit?: number; insee?: string } = {}): Promise<SearchResult<T>> {
   const bb = regionBBox(p);
   if (!bb) return { rows: [], total: 0, truncated: false, tooWide: false };
   const r = { x0: lonToTileX(bb[0], 16), x1: lonToTileX(bb[2], 16), y0: latToTileY(bb[3], 16), y1: latToTileY(bb[1], 16) };
@@ -74,9 +74,9 @@ export async function searchParcels<T = ListRow>(p: SearchParams, opts: { column
     rows = await withData({ bbox: bb }, () =>
       query<T & { lon: number; lat: number }>(
         `select ${opts.columns ?? LIST_COLUMNS} from parcelles f
-         where f.idu in (${idx.sql}) and f.lon between ? and ? and f.lat between ? and ?${w.text}
+         where f.idu in (${idx.sql}) and f.lon between ? and ? and f.lat between ? and ?${opts.insee ? " and f.insee = ?" : ""}${w.text}
          order by ${SORTS[p.sort]} limit ${rawLimit}`,
-        [...idx.args, bb[0], bb[2], bb[1], bb[3], ...w.params],
+        [...idx.args, bb[0], bb[2], bb[1], bb[3], ...(opts.insee ? [opts.insee] : []), ...w.params],
       ),
     );
   } catch (e) {
