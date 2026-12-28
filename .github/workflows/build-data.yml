@@ -5,6 +5,10 @@ name: Construire les données
 # Déclenchement : push sur .github/data-trigger.txt (1re ligne = départements, « metropole » ou « france »),
 # ou automatiquement toutes les 6 heures : les 6 départements aux données les plus anciennes sont reconstruits
 # (≈ 24 par jour → toute la France rafraîchie en 4 à 5 jours ; l'application voit les nouvelles données en ≤ 10 min).
+#
+# GitHub ne lance les tâches planifiées que depuis la branche principale : ce fichier doit donc y être présent, à l'identique.
+# Le code, lui, est toujours pris sur la branche du site (CODE_REF ci-dessous) : ne pas la supprimer.
+# Une source en panne ou incomplète → rien n'est publié, les données en ligne restent, et le département repasse en fin de file.
 on:
   push:
     paths: [".github/data-trigger.txt"]
@@ -28,6 +32,8 @@ jobs:
       deps: ${{ steps.p.outputs.deps }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || 'claude/vigie-platform-setup-x0gg0z' }} # CODE_REF
       - name: Garder la planification active
         # GitHub suspend les tâches planifiées d'un dépôt public sans activité depuis 60 jours : on la réactive à chaque passage.
         env:
@@ -53,9 +59,9 @@ jobs:
               metropole) LIST="$LIST $METRO" ;;
               france) LIST="$LIST $METRO $DOM" ;;
               anciens:[0-9]*)
-                # date du manifeste publié par département (absent = jamais construit → prioritaire)
+                # dernière publication ou dernier essai raté par département (absent = jamais construit → prioritaire)
                 gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                  --jq '.[] | select(.tag_name | startswith("data-")) | [(.tag_name | ltrimstr("data-")), ([.assets[] | select(.name | startswith("manifest-")) | .updated_at] | first // "0")] | @tsv' > /tmp/dates.tsv
+                  --jq '.[] | select(.tag_name | startswith("data-")) | [(.tag_name | ltrimstr("data-")), ([.assets[] | select(.name | startswith("manifest-") or startswith("essai-")) | .updated_at] | max // "0")] | @tsv' > /tmp/dates.tsv
                 OLD="$(for d in $METRO $DOM; do printf '%s\t%s\n' "$(awk -F'\t' -v d="$d" '$1==d{print $2}' /tmp/dates.tsv | head -n1 | sed 's/^$/0/')" "$d"; done | sort | head -n "${t#anciens:}" | cut -f2 | tr '\n' ' ')"
                 echo "plus anciens : $OLD"
                 LIST="$LIST $OLD" ;;
@@ -100,6 +106,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
           df -h /
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || 'claude/vigie-platform-setup-x0gg0z' }} # CODE_REF
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -108,21 +116,31 @@ jobs:
       - name: Schéma PostGIS d'ingestion
         run: PGPASSWORD=postgres psql -h localhost -U postgres -d vigie -v ON_ERROR_STOP=1 -f scripts/ingest/schema.sql
       - name: Ingestion du département
-        # Une source indisponible pour un département (ex. DVF en Alsace-Moselle) ne doit pas bloquer les autres :
-        # on continue avec ce qui a pu être chargé (cadastre + features obligatoires : l'export échoue sinon).
-        run: npx tsx scripts/ingest/all.ts --dep="$DEP" || echo "::warning::ingestion partielle pour $DEP (voir les erreurs ci-dessus)"
+        run: npx tsx scripts/ingest/all.ts --dep="$DEP"
       - name: Export vers un fichier SQLite local
         run: |
           mkdir -p /tmp/work
           TURSO_DATABASE_URL="file:/tmp/work/dept.db" npx tsx scripts/export/to-libsql.ts --dep="$DEP"
           ls -la /tmp/work
       - name: Découpage en morceaux compressés
-        run: npx tsx scripts/export/make-shards.ts --dep="$DEP" --db=/tmp/work/dept.db --out=/tmp/work/shards
+        run: |
+          mkdir -p /tmp/work/avant
+          gh release download "data-$DEP" -p "manifest-$DEP.json" -D /tmp/work/avant || echo "première publication"
+          npx tsx scripts/export/make-shards.ts --dep="$DEP" --db=/tmp/work/dept.db --out=/tmp/work/shards --prev="/tmp/work/avant/manifest-$DEP.json"
       - name: Publication dans la release data-${{ matrix.dep }}
         run: |
           TAG="data-$DEP"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Données $DEP" --notes "Données du département $DEP (générées automatiquement, lues par l'application)." --target "$GITHUB_SHA" --latest=false
-          # morceaux d'abord, manifeste en dernier : le manifeste ne référence jamais un fichier absent
-          for f in /tmp/work/shards/*.db.br; do gh release upload "$TAG" "$f" --clobber; done
-          gh release upload "$TAG" "/tmp/work/shards/manifest-$DEP.json" --clobber
+          envoyer() { for i in 1 2 3; do gh release upload "$TAG" "$1" --clobber && return 0; sleep 15; done; return 1; }
+          # morceaux d'abord (noms datés, donc rien n'est écrasé), manifeste en dernier : il ne référence jamais un fichier absent
+          for f in /tmp/work/shards/*.db.br; do envoyer "$f"; done
+          envoyer "/tmp/work/shards/manifest-$DEP.json"
+          # ménage : on garde les fichiers de cette version et de la précédente (encore lue quelques minutes par le site)
+          cat /tmp/work/shards/manifest-"$DEP".json /tmp/work/avant/manifest-"$DEP".json 2>/dev/null | jq -r '(.shards[], .overview, .overviewLand) | .file? // empty' | sort -u > /tmp/work/garder.txt
+          gh release view "$TAG" --json assets -q '.assets[].name' | sort | grep -E '\.db\.br$|^essai-' | grep -vxF -f /tmp/work/garder.txt | while read -r f; do gh release delete-asset "$TAG" "$f" -y || true; done
           gh release view "$TAG" --json assets -q '.assets | length' | xargs echo "assets publiés :"
+      - name: Noter l'essai raté (le département repasse en fin de file)
+        if: failure()
+        run: |
+          date -u > "/tmp/essai-$DEP.txt"
+          gh release upload "data-$DEP" "/tmp/essai-$DEP.txt" --clobber || true

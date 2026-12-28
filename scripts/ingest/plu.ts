@@ -7,11 +7,14 @@ interface Feature {
   properties: { gid: number; partition: string; typezone: string; libelle: string; libelong: string; urlfic: string; datappro: string | null; datvalid?: string | null };
 }
 
-/** Parse "AAAAMMJJ" ou "AAAA-MM-JJ" → ISO ou null. */
+/** Parse "AAAAMMJJ" ou "AAAA-MM-JJ" → ISO, ou null si la date n'existe pas (saisies fautives des communes : « 20162201 », « 20000000 »). */
 export function parseGpuDate(v: string | null | undefined): string | null {
   if (!v) return null;
   const m = v.match(/^(\d{4})-?(\d{2})-?(\d{2})/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number(m[1]) >= 1900 && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso) ? iso : null;
 }
 
 /**

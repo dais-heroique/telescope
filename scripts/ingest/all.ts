@@ -3,6 +3,7 @@
  *   npm run ingest -- --dep=74
  *   npm run ingest -- --dep=74 --only=dvf,dpe        (certaines étapes seulement)
  *   npm run ingest -- --dep=74 --skip=rnic           (toutes sauf …)
+ * Une étape en échec est retentée une fois ; s'il en reste une, le code de sortie est 1 et le département n'est pas publié.
  * Ordre : cadastre → bâtiments du cadastre → bdnb → dvf → dpe → plu → sitadel → rnic → personnes morales → loyers → vacance → features.
  */
 import { closeDb } from "./lib/db";
@@ -46,19 +47,27 @@ async function main() {
 
   console.log(`▶ Import du département ${dep}`);
   const t0 = Date.now();
-  let failed = 0;
+  const failed: string[] = [];
   for (const [name, fn] of STEPS) {
     if ((only && !only.includes(name)) || skip.has(name)) continue;
+    if (name === "bdnb" && dep.startsWith("97")) {
+      console.log("– bdnb : n'existe pas outre-mer");
+      continue;
+    }
     try {
-      await fn(dep);
+      await fn(dep).catch(async () => {
+        console.warn(`  ↻ ${name} : deuxième essai dans 60 s`);
+        await new Promise((r) => setTimeout(r, 60_000));
+        return fn(dep);
+      });
     } catch {
-      failed++;
-      // `features` dépend des autres : on continue quand même les sources indépendantes, mais on le signale.
+      failed.push(name);
+      // on continue : le journal montre ainsi toutes les sources en panne d'un coup
     }
   }
-  console.log(`${failed ? "⚠ terminé avec " + failed + " erreur(s)" : "✔ terminé"} en ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  console.log(`${failed.length ? `⚠ terminé sans ${failed.join(", ")}` : "✔ terminé"} en ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   await closeDb();
-  process.exit(failed ? 1 : 0);
+  process.exit(failed.length ? 1 : 0);
 }
 
 main().catch(async (e) => {

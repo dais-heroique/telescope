@@ -2,11 +2,13 @@
  * Découpe la base d'un département (fichier libSQL produit par to-libsql.ts) en « morceaux » SQLite
  * autonomes, chacun couvrant un groupe de communes voisines, compressés en brotli.
  *   npx tsx scripts/export/make-shards.ts --dep=74 --db=.data/vigie.db --out=out/shards [--target-mb=40]
- * Sortie : <out>/<dep>-<n>.db.br + <out>/manifest-<dep>.json (communes, emprises, tailles).
+ * Sortie : <out>/<dep>-<n>.<date>.db.br + <out>/manifest-<dep>.json (communes, emprises, tailles, nombre de lignes).
+ * Le nom des fichiers porte la date : les morceaux de la version en ligne restent lisibles pendant la publication de la suivante.
+ * --prev=<manifeste en ligne> : refuse de produire des données nettement plus maigres que les précédentes (source tronquée).
  * L'application ne télécharge que les morceaux de la zone regardée (lecture seule, hébergement gratuit).
  */
 import { createClient, type Client } from "@libsql/client";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { constants, createBrotliCompress } from "node:zlib";
 import { decodeGeom, geomBBox } from "../../src/lib/geo/codec";
@@ -18,6 +20,7 @@ const DEP = arg("dep") ?? "74";
 const SRC = arg("db") ?? ".data/vigie.db";
 const OUT = arg("out") ?? "out/shards";
 const TARGET = Number(arg("target-mb") ?? 40) * 1e6;
+const PREV = arg("prev");
 const WORK = arg("work") ?? `${OUT}/.work`;
 
 /**
@@ -92,11 +95,25 @@ async function checkComplete(db: Client) {
   }
 }
 
+const COUNTED = ["parcelles", "batiments", "dvf_mutations", "dpe", "plu_zones", "permis", "rnic_copros", "pm_parcelles", "pm_locaux", "loyers_communes", "vacance_communes"] as const;
+export type Counts = Partial<Record<string, number>>;
+
+/** Tables qui ont perdu plus de 20 % de leurs lignes depuis la version en ligne. */
+export function pertes(avant: Counts | undefined, apres: Counts): string[] {
+  return Object.entries(avant ?? {}).filter(([t, n]) => n! >= 20 && (apres[t] ?? 0) < n! * 0.8).map(([t, n]) => `${t} : ${n} → ${apres[t] ?? 0}`);
+}
+
 async function main() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(WORK, { recursive: true });
   const src = createClient({ url: `file:${SRC}` });
   await checkComplete(src);
+  const counts: Counts = {};
+  for (const t of COUNTED) counts[t] = Number((await rows(src, `select count(*) n from ${t}`))[0]?.n ?? 0);
+  if (PREV && existsSync(PREV)) {
+    const perdu = pertes((JSON.parse(readFileSync(PREV, "utf8")) as { counts?: Counts }).counts, counts);
+    if (perdu.length) throw new Error(`données incomplètes pour ${DEP}, publication annulée (${perdu.join(" ; ")})`);
+  }
 
   // 1. Communes et poids estimés
   const base = await rows(src, `select insee, count(*) n, sum(${RICH}) rich, min(lon) x0, min(lat) y0, max(lon) x1, max(lat) y1 from parcelles where dep = '${DEP}' and lon is not null group by insee`);
@@ -123,7 +140,9 @@ async function main() {
     return { gid: String(z.gid), b };
   });
 
-  const manifest = { v: 1, dep: DEP, builtAt: new Date().toISOString(), shards: [] as Record<string, unknown>[], overview: undefined as unknown, overviewLand: undefined as unknown };
+  const builtAt = new Date().toISOString();
+  const stamp = builtAt.slice(0, 16).replace(/\D/g, "");
+  const manifest = { v: 1, dep: DEP, builtAt, counts, shards: [] as Record<string, unknown>[], overview: undefined as unknown, overviewLand: undefined as unknown };
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i]!;
     const name = `${DEP}-${i}`;
@@ -171,12 +190,12 @@ async function main() {
     const raw = statSync(file).size;
     const size = await compress(file);
     mkdirSync(OUT, { recursive: true });
-    renameSync(`${file}.br`, `${OUT}/${name}.db.br`);
-    manifest.shards.push({ id: i, file: `${name}.db.br`, raw, size, bbox: bb, communes: g.map((c) => ({ insee: c.insee, bbox: c.bbox, n: c.n })) });
+    renameSync(`${file}.br`, `${OUT}/${name}.${stamp}.db.br`);
+    manifest.shards.push({ id: i, file: `${name}.${stamp}.db.br`, raw, size, bbox: bb, communes: g.map((c) => ({ insee: c.insee, bbox: c.bbox, n: c.n })) });
     console.log(`  ${name}: ${g.length} communes, ${(raw / 1e6).toFixed(0)} Mo → ${(size / 1e6).toFixed(1)} Mo`);
   }
   // 3. Vue large : un fichier pour les parcelles riches (toujours lu), un pour les terrains nus (lu seulement si un filtre peut les concerner)
-  const ovFile = `overview-${DEP}.db.br`, landFile = `overview-${DEP}-terrains.db.br`;
+  const ovFile = `overview-${DEP}.${stamp}.db.br`, landFile = `overview-${DEP}-terrains.${stamp}.db.br`;
   manifest.overview = { file: ovFile, ...(await buildOverview([SRC], `${OUT}/${ovFile}`, RICH, DEP)) };
   manifest.overviewLand = { file: landFile, ...(await buildLandOverview([SRC], `${OUT}/${landFile}`, `not ${RICH}`, DEP)) };
   console.log("  vue large :", JSON.stringify(manifest.overview), JSON.stringify(manifest.overviewLand));

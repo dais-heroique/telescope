@@ -17,6 +17,7 @@ create table public.ingest_runs (
 create index ingest_runs_dataset_idx on public.ingest_runs(dataset, dep, started_at desc);
 
 -- ───────────── Cadastre ─────────────
+-- geom_3857 : la reprojection peut croiser des contours valides au départ ; sans st_makevalid, les calculs de surface s'arrêtent (TopologyException).
 create table public.parcelles (
   idu         text primary key,           -- 14 car. : INSEE(5) + préfixe(3) + section(2) + numéro(4)
   dep         text not null,
@@ -26,7 +27,7 @@ create table public.parcelles (
   numero      text not null,
   contenance  integer,                    -- m², donnée cadastrale
   geom        geometry(MultiPolygon, 4326) not null,
-  geom_3857   geometry(MultiPolygon, 3857) generated always as (st_transform(geom, 3857)) stored,
+  geom_3857   geometry(MultiPolygon, 3857) generated always as (st_multi(st_collectionextract(st_makevalid(st_transform(geom, 3857)), 3))) stored,
   pt          geometry(Point, 4326) generated always as (st_pointonsurface(geom)) stored
 );
 create index parcelles_geom_3857_gist on public.parcelles using gist (geom_3857);
@@ -40,7 +41,7 @@ create table public.batiments (
   dep               text not null,
   insee             text not null,
   geom              geometry(MultiPolygon, 4326) not null,
-  geom_3857         geometry(MultiPolygon, 3857) generated always as (st_transform(geom, 3857)) stored,
+  geom_3857         geometry(MultiPolygon, 3857) generated always as (st_multi(st_collectionextract(st_makevalid(st_transform(geom, 3857)), 3))) stored,
   surface_sol       numeric,              -- emprise au sol (m²)
   annee_construction integer,
   nb_log            integer,
@@ -60,7 +61,7 @@ create table public.cad_batiments (
   dep        text not null,
   type       text,                        -- 01 = bâti dur, 02 = bâti léger
   geom       geometry(MultiPolygon, 4326) not null,
-  geom_3857  geometry(MultiPolygon, 3857) generated always as (st_transform(geom, 3857)) stored
+  geom_3857  geometry(MultiPolygon, 3857) generated always as (st_multi(st_collectionextract(st_makevalid(st_transform(geom, 3857)), 3))) stored
 );
 create index cad_batiments_geom_3857_gist on public.cad_batiments using gist (geom_3857);
 create index cad_batiments_dep_idx on public.cad_batiments (dep);
@@ -140,7 +141,7 @@ create table public.plu_zones (
   urlfic     text,
   datappro   date,
   geom       geometry(MultiPolygon, 4326) not null,
-  geom_3857  geometry(MultiPolygon, 3857) generated always as (st_transform(geom, 3857)) stored
+  geom_3857  geometry(MultiPolygon, 3857) generated always as (st_multi(st_collectionextract(st_makevalid(st_transform(geom, 3857)), 3))) stored
 );
 create index plu_zones_geom_3857_gist on public.plu_zones using gist (geom_3857);
 create index plu_zones_geom_gist on public.plu_zones using gist (geom);

@@ -65,7 +65,12 @@ async function loadManifest(dep: string): Promise<Manifest | null> {
       const f = path.join(dir, `manifest-${dep}.json`);
       return existsSync(f) ? (JSON.parse(await readFile(f, "utf8")) as Manifest) : null;
     }
-    const res = await fetch(`https://github.com/${repo()}/releases/download/data-${dep}/manifest-${dep}.json`, { signal: AbortSignal.timeout(10_000), redirect: "follow" });
+    const lire = () => fetch(`https://github.com/${repo()}/releases/download/data-${dep}/manifest-${dep}.json`, { signal: AbortSignal.timeout(10_000), redirect: "follow" });
+    let res = await lire();
+    if (!res.ok) { // le manifeste disparaît une seconde ou deux quand une mise à jour le remplace
+      await new Promise((r) => setTimeout(r, 2500));
+      res = await lire();
+    }
     if (!res.ok) return null;
     return (await res.json()) as Manifest;
   } catch (e) {
@@ -79,7 +84,8 @@ export async function manifestFor(dep: string): Promise<Manifest | null> {
   if (c && Date.now() - c.at < (c.m ? MANIFEST_TTL : 2 * 60_000)) return c.p ? c.p : c.m;
   const p = loadManifest(dep);
   manifests.set(dep, { at: Date.now(), m: null, p });
-  const m = await p;
+  // panne passagère ou publication en cours : on garde la version connue plutôt que d'annoncer un département vide
+  const m = (await p) ?? c?.m ?? null;
   manifests.set(dep, { at: Date.now(), m });
   return m;
 }
