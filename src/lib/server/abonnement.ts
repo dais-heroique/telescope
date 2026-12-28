@@ -90,14 +90,23 @@ export async function payer(a: Account, plan: Plan, site: string): Promise<strin
   if (sub) return abo?.plan === plan ? `${site}/abonnement` : gerer(a, site, plan);
   await fermerPaiements(client);
   const essai = abo && essaiPossible(abo) ? ESSAI_JOURS : undefined;
-  const ouvrir = (customer: string) =>
-    stripe<{ url: string }>("POST", "checkout/sessions", {
+  const ouvrir = async (customer: string) => {
+    const page = {
       mode: "subscription", customer, client_reference_id: a.id, locale: "fr",
       adaptive_pricing: { enabled: false }, // toujours en euros, comme sur le site
       line_items: [{ price: t.prix[plan].id, quantity: 1 }],
       subscription_data: { trial_period_days: essai, metadata: { account_id: a.id, offre: offre(plan).nom } },
       success_url: `${site}/abonnement?retour=paiement`, cancel_url: `${site}/abonnement?offre=${plan}`,
-    });
+    };
+    const marque = { branding_settings: { display_name: "Conforva", button_color: "#0f3d2e", background_color: "#f5f8f4", icon: { type: "url", url: `${site}/logo/icone-512.png` } } };
+    try {
+      return await stripe<{ url: string }>("POST", "checkout/sessions", { ...page, ...marque }, undefined, "2025-09-30.clover");
+    } catch (e) {
+      if (!(e instanceof StripeError) || e.status !== 400 || inconnu(e)) throw e;
+      console.error("[abonnement] page sans logo", e.message); // l'habillage ne doit jamais empêcher de payer
+      return stripe<{ url: string }>("POST", "checkout/sessions", page);
+    }
+  };
   try {
     return (await ouvrir(client)).url;
   } catch (e) {

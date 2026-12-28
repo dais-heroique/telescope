@@ -29,13 +29,13 @@ export function encode(p: Params, prefix = "", out = new URLSearchParams()): URL
   return out;
 }
 
-export async function stripe<T>(method: "GET" | "POST" | "DELETE", path: string, params: Params = {}, idempotencyKey?: string): Promise<T> {
+export async function stripe<T>(method: "GET" | "POST" | "DELETE", path: string, params: Params = {}, idempotencyKey?: string, version = "2024-06-20"): Promise<T> {
   const form = encode(params).toString();
   const res = await fetch(`${API()}/v1/${path}${method === "GET" && form ? `?${form}` : ""}`, {
     method,
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
-    headers: { "Stripe-Version": "2024-06-20", Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, ...(method === "GET" ? {} : { "Content-Type": "application/x-www-form-urlencoded" }), ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
+    headers: { "Stripe-Version": version, Authorization: `Bearer ${env("STRIPE_SECRET_KEY")}`, ...(method === "GET" ? {} : { "Content-Type": "application/x-www-form-urlencoded" }), ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) },
     body: method === "GET" ? undefined : form,
   });
   const j = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: string } };
