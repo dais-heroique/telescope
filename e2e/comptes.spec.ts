@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Serveur lancé avec AUTH_SECRET et sans BREVO_API_KEY (compte ouvert sans confirmation par e-mail)
 test("accueil → inscription → mot de passe → déconnexion → suppression du compte", async ({ page }) => {
-  const email = `essai-${Date.now()}@exemple.fr`;
+  const email = process.env.E2E_EMAIL ?? `essai-${Date.now()}@exemple.fr`;
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("avant l'annonce");
   await page.getByText("Terrains sans bâtiment").click();
