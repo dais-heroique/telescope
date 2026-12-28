@@ -50,7 +50,7 @@ function MapPanel() {
 
       <section>
         <p className="mb-1 text-sm font-semibold">Colorer la carte par</p>
-        {filtered && <p className="mb-2 rounded-md bg-muted p-2 text-[11px]">Vos filtres sont actifs : la carte montre leurs résultats en violet. Effacez-les pour retrouver ces couleurs.</p>}
+        {filtered && <p className="mb-2 rounded-md bg-muted p-2 text-[11px]">Vos filtres sont actifs : la carte montre leurs résultats en vert. Effacez-les pour retrouver ces couleurs.</p>}
         <div role="radiogroup" className="space-y-1">
           {THEMES.map((t) => (
             <button key={t.id} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={`block w-full rounded-lg border px-3 py-1.5 text-left transition-colors ${theme === t.id ? "border-beacon bg-accent" : "hover:bg-accent"}`}>

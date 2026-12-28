@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { cached, fetchJson } from "@/lib/server/cache";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ const q = z.object({
 
 /** Isochrone (IGN Géoplateforme, ressource bdtopo-valhalla) → polygone GeoJSON. */
 export async function GET(req: NextRequest) {
+  const refus = await garde();
+  if (refus) return refus;
   const p = q.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!p.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
   const { lon, lat, mode, minutes } = p.data;

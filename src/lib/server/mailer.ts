@@ -16,7 +16,7 @@ async function send(to: string, subject: string, lines: string[], action?: { lab
 <div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #dde2ea;border-radius:12px;padding:28px">
 <p style="margin:0 0 20px;font-weight:700;font-size:20px">Conforva</p>
 ${lines.map((l) => `<p style="margin:0 0 14px;line-height:1.55">${esc(l)}</p>`).join("")}
-${action ? `<p style="margin:22px 0"><a href="${esc(action.url)}" style="background:#10294a;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;display:inline-block">${esc(action.label)}</a></p>` : ""}
+${action ? `<p style="margin:22px 0"><a href="${esc(action.url)}" style="background:#0f3d2e;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;display:inline-block">${esc(action.label)}</a></p>` : ""}
 ${footer ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#586377">${esc(footer)}</p>` : ""}
 </div></body></html>`;
   const text = [...lines, action ? `${action.label} : ${action.url}` : "", footer].filter(Boolean).join("\n\n");

@@ -15,7 +15,7 @@ const body = z.object({
   format: z.enum(["json", "pdf"]).default("json"),
 });
 
-export const POST = route({ body }, async ({ user, body }) => {
+export const POST = route({ plan: "pro", body }, async ({ user, body }) => {
   const scope = body.insee ? { insee: body.insee } : body.polygon ? { polygon: body.polygon } : null;
   if (!scope) return NextResponse.json({ error: "commune ou zone requise" }, { status: 400 });
   const etude = await buildEtude(scope);

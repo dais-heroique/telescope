@@ -12,7 +12,7 @@ import { allow } from "@/lib/server/rate-limit";
 export const runtime = "nodejs";
 
 /** Changement de mot de passe : les autres appareils sont déconnectés, celui-ci reste ouvert. */
-export const POST = route({ body: z.object({ current: z.string().max(400), password: z.string().max(400) }) }, async ({ user, body }) => {
+export const POST = route({ plan: null, body: z.object({ current: z.string().max(400), password: z.string().max(400) }) }, async ({ user, body }) => {
   const account = await accountById(user.id);
   if (!account) return fail(403, "Cet accès n'est pas un compte personnel.");
   const problem = passwordProblem(body.password, account.email);

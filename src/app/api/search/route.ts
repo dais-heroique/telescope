@@ -1,11 +1,14 @@
 import { ScopeBusy } from "@/lib/server/shards";
 import { NextResponse, type NextRequest } from "next/server";
 import { searchParcels, searchSchema } from "@/lib/server/search";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
+  const refus = await garde();
+  if (refus) return refus;
   const parsed = searchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
   try {

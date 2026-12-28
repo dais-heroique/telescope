@@ -84,6 +84,12 @@ create table if not exists account_tokens (
   hash text primary key, account_id text not null references accounts(id) on delete cascade, purpose text not null, expires_at integer not null
 );
 create index if not exists account_tokens_account on account_tokens (account_id, purpose);
+-- Abonnements : copie de l'état connu chez Stripe
+create table if not exists subscriptions (
+  account_id text primary key, customer_id text not null, subscription_id text, plan text, status text, period_end integer,
+  cancel_at_end integer not null default 0, checked_at integer not null default 0
+);
+create index if not exists subscriptions_customer on subscriptions (customer_id);
 -- Limitation des essais de connexion, commune à toutes les instances du serveur
 create table if not exists auth_attempts (key text primary key, n integer not null, reset_at integer not null);
 
@@ -112,7 +118,7 @@ create table if not exists activity (
 );
 create index if not exists activity_at on activity (owner, at desc);
 create table if not exists sectors (
-  id text primary key, owner text not null, name text not null, polygon text not null, assigned_to text, color text not null default '#6d4aff', created_by text, created_at integer not null default (unixepoch())
+  id text primary key, owner text not null, name text not null, polygon text not null, assigned_to text, color text not null default '#0c8250', created_by text, created_at integer not null default (unixepoch())
 );
 create index if not exists sectors_owner on sectors (owner, name);
 create table if not exists templates (

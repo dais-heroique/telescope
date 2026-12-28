@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { couvre, offre } from "@/config/offres";
 import { ScopeBusy, ScopeTooWide } from "../shards";
 import { TOOLS, type Ctx } from "./tools";
 
@@ -38,6 +39,7 @@ function toolList() {
 async function callTool(name: string, args: unknown, ctx: Ctx) {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) return { isError: true, content: [{ type: "text", text: `Outil inconnu : ${name}` }] };
+  if (!couvre(ctx.user.plan, "pro")) return { isError: true, content: [{ type: "text", text: `Claude fait partie de l'offre ${offre("pro").nom} de Conforva. La personne peut la choisir ici : ${ctx.origin}/abonnement?offre=pro` }] };
   const parsed = tool.schema.safeParse(args ?? {});
   if (!parsed.success) {
     return { isError: true, content: [{ type: "text", text: `Paramètres invalides : ${parsed.error.issues.slice(0, 4).map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`).join(" ; ")}` }] };

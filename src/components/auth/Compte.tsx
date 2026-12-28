@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { BoutonStripe } from "@/components/offres/BoutonStripe";
+import { offre, type Plan } from "@/config/offres";
 import { passwordProblem, PASSWORD_MIN } from "@/lib/auth/rules";
 import { Field, FormError, send, useSubmit } from "./ui";
 
@@ -20,7 +22,24 @@ async function logout() {
   window.location.href = "/login";
 }
 
-export function Compte({ email, name, partage }: { email: string; name: string | null; partage: boolean }) {
+interface Abo { plan: Plan; fin: number | null; arret: boolean; impaye: boolean }
+
+function Abonnement({ abo }: { abo: Abo | null }) {
+  if (!abo) return <Bloc title="Abonnement" intro="Aucune offre active."><Button asChild><Link href="/abonnement">Choisir une offre</Link></Button></Bloc>;
+  const o = offre(abo.plan);
+  const jour = abo.fin ? new Date(abo.fin * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : null;
+  return (
+    <Bloc title="Abonnement" intro={`${o.nom}, ${o.prix} € par mois.${jour ? (abo.arret ? ` S'arrête le ${jour}.` : ` Prochain paiement le ${jour}.`) : ""}`}>
+      {abo.impaye && <FormError>Le dernier paiement a été refusé. Vérifiez votre carte pour garder l&apos;accès.</FormError>}
+      <div className="flex flex-wrap items-start gap-2">
+        <BoutonStripe variant="outline">Carte, factures, résiliation</BoutonStripe>
+        <Button asChild variant="ghost"><Link href="/abonnement">Changer d&apos;offre</Link></Button>
+      </div>
+    </Bloc>
+  );
+}
+
+export function Compte({ email, name, partage, abo }: { email: string; name: string | null; partage: boolean; abo: Abo | null }) {
   return (
     <main className="mx-auto max-w-2xl px-5 py-6">
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
@@ -35,6 +54,7 @@ export function Compte({ email, name, partage }: { email: string; name: string |
         </Bloc>
       ) : (
         <>
+          <Abonnement abo={abo} />
           <Nom name={name} />
           <MotDePasse />
           <Appareils />
@@ -107,7 +127,7 @@ function Suppression() {
   const [password, setPassword] = useState("");
   const { busy, submit, error } = useSubmit();
   return (
-    <Bloc title="Supprimer le compte" intro="Votre compte, votre CRM et vos courriers sont effacés définitivement.">
+    <Bloc title="Supprimer le compte" intro="Votre compte, votre suivi et vos courriers sont effacés définitivement. Un abonnement en cours est arrêté aussitôt.">
       {!open ? (
         <Button variant="outline" onClick={() => setOpen(true)}>Supprimer mon compte</Button>
       ) : (

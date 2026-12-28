@@ -25,7 +25,7 @@ export function MapLegend() {
       {filtered ? (
         <>
           <p className="font-semibold">Résultats de vos filtres</p>
-          <p className="flex items-center gap-1.5"><i className="inline-block size-3 rounded-sm bg-[#8566ff]" />{far ? "Le chiffre indique combien de biens il y a dans le secteur." : "Biens qui correspondent à tous vos critères."}</p>
+          <p className="flex items-center gap-1.5"><i className="inline-block size-3 rounded-sm bg-[#1fb673]" />{far ? "Le chiffre indique combien de biens il y a dans le secteur." : "Biens qui correspondent à tous vos critères."}</p>
         </>
       ) : (
         <>

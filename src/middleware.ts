@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 
-const PUBLIC = ["/", "/login", "/inscription", "/mot-de-passe-oublie", "/reinitialiser", "/verifier-email", "/confidentialite", "/mentions-legales", "/robots.txt", "/sitemap.xml", "/oauth/authorize"];
-// Comptes et connecteur Claude : ces routes se protègent elles-mêmes (session ou jeton Bearer) et doivent être joignables sans cookie de session
-const PUBLIC_PREFIX = ["/accueil/", "/logo/", "/api/auth/", "/.well-known/", "/api/oauth/", "/api/mcp"];
+const PUBLIC = ["/", "/login", "/inscription", "/mot-de-passe-oublie", "/reinitialiser", "/verifier-email", "/confidentialite", "/mentions-legales", "/robots.txt", "/manifest.webmanifest", "/sitemap.xml", "/oauth/authorize"];
+// Comptes, connecteur Claude et messages de Stripe : ces routes se protègent elles-mêmes (session, jeton Bearer ou signature) et doivent être joignables sans cookie de session
+const PUBLIC_PREFIX = ["/accueil/", "/logo/", "/api/auth/", "/.well-known/", "/api/oauth/", "/api/mcp", "/api/stripe/"];
 
 /** Protège tout le site : session JWT signée (cookie). L'existence du compte et l'annulation des sessions sont vérifiées côté serveur (getUser). */
 export async function middleware(req: NextRequest) {

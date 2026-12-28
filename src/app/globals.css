@@ -3,52 +3,56 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Identité Conforva : encre marine + violet. */
+/* Identité Conforva : vert profond, et un vert vif qui signale. */
 :root {
-  --background: #f6f7f9;
-  --foreground: #0d1626;
+  --background: #f5f8f4;
+  --foreground: #0c1b14;
   --card: #ffffff;
-  --card-foreground: #0d1626;
+  --card-foreground: #0c1b14;
   --popover: #ffffff;
-  --popover-foreground: #0d1626;
-  --primary: #10294a;
+  --popover-foreground: #0c1b14;
+  --primary: #0f3d2e;
   --primary-foreground: #ffffff;
-  --secondary: #e9edf3;
-  --secondary-foreground: #10294a;
-  --muted: #eef1f5;
-  --muted-foreground: #586377;
-  --accent: #f1f4f9;
-  --accent-foreground: #10294a;
-  --beacon: #6d4aff;
+  --secondary: #e4ede5;
+  --secondary-foreground: #0f3d2e;
+  --muted: #ebf1eb;
+  --muted-foreground: #53645a;
+  --accent: #ebf3ec;
+  --accent-foreground: #0f3d2e;
+  --beacon: #0b7a4e;
   --beacon-foreground: #ffffff;
+  --vif: #c5f04a;
+  --vif-foreground: #0f3d2e;
   --destructive: #c8312b;
-  --border: #dde2ea;
-  --input: #dde2ea;
-  --ring: #6d4aff;
+  --border: #d8e1d9;
+  --input: #d8e1d9;
+  --ring: #0b7a4e;
   --radius: 0.6rem;
 }
 
 .dark {
-  --background: #0a1020;
-  --foreground: #e7ebf3;
-  --card: #101a2e;
-  --card-foreground: #e7ebf3;
-  --popover: #101a2e;
-  --popover-foreground: #e7ebf3;
-  --primary: #9b86ff;
-  --primary-foreground: #1b1300;
-  --secondary: #17233b;
-  --secondary-foreground: #e7ebf3;
-  --muted: #152038;
-  --muted-foreground: #93a0b8;
-  --accent: #17233b;
-  --accent-foreground: #e7ebf3;
-  --beacon: #9b86ff;
-  --beacon-foreground: #160d33;
+  --background: #0a1510;
+  --foreground: #e8f0ea;
+  --card: #111f18;
+  --card-foreground: #e8f0ea;
+  --popover: #111f18;
+  --popover-foreground: #e8f0ea;
+  --primary: #c5f04a;
+  --primary-foreground: #0f3d2e;
+  --secondary: #1a2d23;
+  --secondary-foreground: #e8f0ea;
+  --muted: #17281f;
+  --muted-foreground: #94a89b;
+  --accent: #1a2d23;
+  --accent-foreground: #e8f0ea;
+  --beacon: #c5f04a;
+  --beacon-foreground: #0f3d2e;
+  --vif: #c5f04a;
+  --vif-foreground: #0f3d2e;
   --destructive: #ef6a63;
-  --border: #223049;
-  --input: #223049;
-  --ring: #9b86ff;
+  --border: #263b30;
+  --input: #263b30;
+  --ring: #c5f04a;
 }
 
 @theme inline {
@@ -68,6 +72,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-beacon: var(--beacon);
   --color-beacon-foreground: var(--beacon-foreground);
+  --color-vif: var(--vif);
+  --color-vif-foreground: var(--vif-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -133,8 +139,8 @@
 .plan[data-k="c"] .k-c,
 .plan[data-k="d"] .k-d,
 .plan[data-k="e"] .k-e {
-  fill: color-mix(in srgb, var(--beacon) 62%, transparent);
-  stroke: var(--beacon);
+  fill: color-mix(in srgb, #1fb673 72%, transparent);
+  stroke: #0c8250;
 }
 @media (prefers-reduced-motion: reduce) {
   .plan .parcelle {

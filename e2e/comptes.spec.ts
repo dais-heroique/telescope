@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// Serveur lancé avec AUTH_SECRET et sans BREVO_API_KEY (compte ouvert sans confirmation par e-mail)
-test("accueil → inscription → mot de passe → déconnexion → suppression du compte", async ({ page }) => {
+// Serveur lancé avec AUTH_SECRET, sans BREVO_API_KEY (compte ouvert sans confirmation par e-mail), et avec le faux Stripe :
+//   node e2e/faux-stripe.mjs 4242
+//   STRIPE_API_URL=http://localhost:4242 STRIPE_SECRET_KEY=sk_test_x STRIPE_PRICE_GROWTH=price_growth STRIPE_PRICE_PRO=price_pro
+test("accueil → inscription → paiement → changement d'offre → mot de passe → suppression du compte", async ({ page }) => {
   const email = process.env.E2E_EMAIL ?? `essai-${Date.now()}@exemple.fr`;
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("avant l'annonce");
@@ -15,10 +17,37 @@ test("accueil → inscription → mot de passe → déconnexion → suppression 
   await expect(page.getByText("Au moins 10 caractères.")).toBeVisible();
   await page.getByLabel("Mot de passe", { exact: true }).fill("trois chats bleus");
   await page.getByRole("button", { name: "Créer mon compte" }).click();
-  await page.waitForURL("**/carte**");
+  await page.waitForURL("**/abonnement"); // rien n'est accessible sans offre
+  for (const p of ["/carte", "/crm", "/etudes", "/claude"]) {
+    await page.goto(p);
+    await expect(page).toHaveURL(/\/abonnement$/);
+  }
+  const statut = (method: "GET" | "POST", url: string, data = {}) => page.request.fetch(url, method === "GET" ? {} : { method, data }).then((r) => r.status());
+  expect(await statut("GET", "/api/crm/leads")).toBe(402);
+  expect(await statut("GET", "/api/tiles/parcelles/16/33900/23500.pbf")).toBe(402);
+  expect(await statut("POST", "/api/search")).toBe(402);
+
+  await page.getByRole("button", { name: "Choisir Essentiel" }).click();
+  await expect(page.getByText("price_growth")).toBeVisible();
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByRole("heading", { name: "C'est payé, bienvenue" })).toBeVisible();
+  expect(await statut("GET", "/api/crm/leads")).toBe(200);
+  for (const u of ["/api/export", "/api/etudes", "/api/promoteurs", "/api/oauth/authorize"]) expect(await statut("POST", u), u).toBe(402);
+  await page.goto("/claude");
+  await page.getByRole("link", { name: "Passer à Pro" }).click();
+  await page.getByRole("button", { name: "Passer à Pro" }).click();
+  await expect(page.getByText("price_pro")).toBeVisible();
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByRole("heading", { name: "Vous avez l'offre Pro" })).toBeVisible();
+  await page.goto("/claude");
+  const lien = new URL((await page.getByRole("link", { name: "Connecter Claude" }).getAttribute("href"))!);
+  expect(lien.origin + lien.pathname).toBe("https://claude.ai/customize/connectors");
+  expect(lien.searchParams.get("connectorUrl")).toMatch(/\/api\/mcp$/);
+  expect(await statut("POST", "/api/etudes")).toBe(400); // accès ouvert, demande vide refusée
 
   await page.goto("/compte");
   await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText("Pro, 299 € par mois.")).toBeVisible();
   await page.getByLabel("Mot de passe actuel").fill("trois chats bleus");
   await page.getByLabel("Nouveau mot de passe").fill("quatre chiens gris");
   await page.getByRole("button", { name: "Changer le mot de passe" }).click();
@@ -32,7 +61,7 @@ test("accueil → inscription → mot de passe → déconnexion → suppression 
   await expect(page.getByText("Adresse e-mail ou mot de passe incorrect.")).toBeVisible();
   await page.getByLabel("Mot de passe", { exact: true }).fill("quatre chiens gris");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.waitForURL("**/carte**");
+  await page.waitForURL("**/carte**"); // l'offre est toujours là
 
   await page.goto("/compte");
   await page.getByRole("button", { name: "Supprimer mon compte" }).click();

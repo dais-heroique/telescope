@@ -28,7 +28,7 @@ function savedView(): { c: [number, number]; z: number } | null {
 /** Éléments DOM construits sans innerHTML : aucune donnée de tuile n'est interprétée comme du HTML. */
 function popupContent(title: string, lines: string[]): HTMLElement {
   const root = document.createElement("div");
-  root.style.cssText = "font:12px/1.4 var(--font-sans, system-ui);color:#0d1626;min-width:140px";
+  root.style.cssText = "font:12px/1.4 var(--font-sans, system-ui);color:#0c1b14;min-width:140px";
   const h = document.createElement("div");
   h.style.fontWeight = "600";
   h.textContent = title;

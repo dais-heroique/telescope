@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { BOOL_KEYS } from "@/lib/export-columns";
 import { exportSelect, searchParcels, searchSchema } from "@/lib/server/search";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,6 +25,8 @@ const csvCell = (v: unknown) => {
 
 /** Export illimité (plafonné à 100 000 lignes) de la sélection : zone dessinée ou emprise de la carte + filtres. */
 export async function POST(req: NextRequest) {
+  const refus = await garde("pro");
+  if (refus) return refus;
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
   const { format, columns, ...search } = parsed.data;

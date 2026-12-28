@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { getBase } from "@/lib/server/parcelle/base";
 import { ScopeBusy, withData } from "@/lib/server/shards";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ idu: string }> }) {
+  const refus = await garde();
+  if (refus) return refus;
   const { idu } = await ctx.params;
   try {
     const base = await withData({ idus: [idu.toUpperCase()], near: true }, () => getBase(idu.toUpperCase()));

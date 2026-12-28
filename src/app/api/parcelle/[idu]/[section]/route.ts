@@ -12,6 +12,7 @@ import { getRisques } from "@/lib/server/parcelle/risques";
 import { getSynthese } from "@/lib/server/parcelle/synthese";
 import { getUrbanisme } from "@/lib/server/parcelle/urbanisme";
 import { getVentes } from "@/lib/server/parcelle/ventes";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -28,6 +29,8 @@ const params = z.object({
 });
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ idu: string; section: string }> }) {
+  const refus = await garde();
+  if (refus) return refus;
   const { idu, section } = await ctx.params;
   if (!SECTIONS.includes(section as Section)) return NextResponse.json({ error: "section inconnue" }, { status: 404 });
   const q = params.safeParse(Object.fromEntries(req.nextUrl.searchParams));

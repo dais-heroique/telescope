@@ -8,7 +8,7 @@ beforeAll(() => {
   process.env.AUTH_SECRET = "test-secret-test-secret-test-secret";
 });
 
-const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true };
+const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true, plan: "pro" as const };
 const redirect = "https://claude.ai/api/mcp/auth_callback";
 const challenge = (v: string) => createHash("sha256").update(v).digest("base64url");
 
@@ -55,6 +55,13 @@ describe("serveur MCP", () => {
     expect(tools.length).toBeGreaterThanOrEqual(10);
     expect(tools.every((t) => t.inputSchema.type === "object")).toBe(true);
     expect(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["crm_ajouter_note", "crm_creer_lead", "crm_creer_tache"]);
+  });
+  it("refuse les outils sans l'offre Pro, avec le lien pour la prendre", async () => {
+    for (const plan of [null, "essentiel"] as const) {
+      const r = await handleMessage({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "couverture_donnees", arguments: {} } }, { ...ctx, user: { ...user, plan } });
+      expect(r?.result).toMatchObject({ isError: true });
+      expect(JSON.stringify(r?.result)).toContain("https://conforva.test/abonnement?offre=pro");
+    }
   });
   it("signale proprement paramètres invalides, outil inconnu et méthode inconnue", async () => {
     const bad = await handleMessage({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "rechercher_parcelles", arguments: { insee: "xx" } } }, ctx);

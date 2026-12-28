@@ -4,6 +4,7 @@ import { parseFilters } from "@/lib/filters";
 import { landCanMatch } from "@/lib/server/overview";
 import { ScopeBusy, ScopeTooWide, tileBBox, withData, withOverview } from "@/lib/server/shards";
 import { isExternalLayer, isWide, MIN_ZOOM, renderTile, renderWideTile, TILE_LAYERS, type TileLayer } from "@/lib/server/tiles";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
  * (le middleware authentifie avant le cache CDN ; les données sont des données publiques).
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: string; z: string; x: string; y: string }> }) {
+  const refus = await garde();
+  if (refus) return refus;
   const { layer, z, x, y } = await ctx.params;
   const zi = Number(z), xi = Number(x), yi = Number(y.replace(/\.pbf$/, ""));
   if (!TILE_LAYERS.includes(layer as TileLayer) || ![zi, xi, yi].every(Number.isInteger) || zi < 0 || zi > 22 || xi < 0 || yi < 0 || xi >= 2 ** zi || yi >= 2 ** zi) {

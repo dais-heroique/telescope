@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={cn("size-8 shrink-0", className)}>
-      <rect width="32" height="32" rx="8" className="fill-[#10294a] dark:fill-white" />
-      <path d="M20.17 9.38A8.4 8.4 0 1 0 20.17 22.62" fill="none" strokeWidth="3.6" strokeLinecap="round" className="stroke-white dark:stroke-[#10294a]" />
-      <circle cx="24" cy="16" r="2.9" className="fill-[#8f75ff] dark:fill-[#6d4aff]" />
+      <rect width="32" height="32" rx="8" className="fill-[#0f3d2e] dark:fill-[#c5f04a]" />
+      <path d="M20.17 9.38A8.4 8.4 0 1 0 20.17 22.62" fill="none" strokeWidth="3.6" strokeLinecap="round" className="stroke-white dark:stroke-[#0f3d2e]" />
+      <circle cx="24" cy="16" r="2.9" className="fill-[#c5f04a] dark:fill-[#0f3d2e]" />
     </svg>
   );
 }
@@ -17,7 +17,7 @@ export function Logo({ className, withText = true }: { className?: string; withT
   return (
     <span role="img" aria-label="Conforva" className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark />
-      {withText && <svg viewBox="0 0 128.9 32" aria-hidden className="h-7 w-auto fill-[#10294a] dark:fill-white"><path d={MOT} /></svg>}
+      {withText && <svg viewBox="0 0 128.9 32" aria-hidden className="h-7 w-auto fill-[#0f3d2e] dark:fill-white"><path d={MOT} /></svg>}
     </span>
   );
 }

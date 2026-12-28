@@ -2,6 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import type { Plan } from "@/config/offres";
+import { planDe } from "./abonnement";
 import { sessionAccount } from "./accounts";
 
 /**
@@ -29,6 +31,8 @@ export interface User {
   email: string;
   name: string | null;
   isAdmin: boolean;
+  /** Offre en cours ; `null` tant qu'aucun abonnement n'est actif. */
+  plan: Plan | null;
 }
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
@@ -49,9 +53,9 @@ export async function signSession(sub: string, version?: number): Promise<string
 /** Jeton (session du site ou connecteur Claude) → utilisateur, si le compte existe toujours et que la session n'a pas été annulée. */
 export async function resolveUser(sub: unknown, version: unknown): Promise<User | null> {
   if (typeof sub !== "string") return null;
-  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès Conforva", isAdmin: true };
+  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès Conforva", isAdmin: true, plan: "pro" };
   const a = await sessionAccount(sub, version);
-  return a && a.session_version === version ? { id: a.id, email: a.email, name: a.name, isAdmin: false } : null;
+  return a && a.session_version === version ? { id: a.id, email: a.email, name: a.name, isAdmin: false, plan: await planDe(a.id) } : null;
 }
 
 /** Jeton signé à usage précis (« purpose ») : connecteur Claude (client, code d'autorisation, accès, renouvellement). */
@@ -76,7 +80,7 @@ export const cookieOptions = () => ({ httpOnly: true, sameSite: "lax" as const, 
 
 /** Utilisateur courant, ou `null`. */
 export async function getUser(): Promise<User | null> {
-  if (authDisabled()) return { id: "dev@local", email: "dev@local", name: "Développeur", isAdmin: true };
+  if (authDisabled()) return { id: "dev@local", email: "dev@local", name: "Développeur", isAdmin: true, plan: "pro" };
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const key = secretKey();
   if (!token || !key) return null;

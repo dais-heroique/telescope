@@ -66,7 +66,7 @@ const HEX_FILL: Record<ThemeId, ExpressionSpecification | string> = {
   aucun: CLEAR,
 };
 /** Résultats des filtres : plus il y a de biens dans le secteur, plus la teinte est soutenue. */
-const HEX_COUNT: ExpressionSpecification = ["step", ["get", "n"], "#cfc4ff", 3, "#ab97ff", 10, "#8566ff", 40, "#6240e6", 150, "#42219f"];
+const HEX_COUNT: ExpressionSpecification = ["step", ["get", "n"], "#b4ecca", 3, "#66d79a", 10, "#1fb673", 40, "#0c8250", 150, "#075236"];
 
 
 /** Limites de zones : discrètes de loin (sinon elles couvrent la carte), nettes de près. */
@@ -126,13 +126,13 @@ export function addConforvaLayers(map: MlMap, filters: string) {
 
   // ── Vue rapprochée : parcelles colorées selon le thème, ou surlignées si elles correspondent aux filtres ──
   map.addLayer({ id: "vparcelles-fill", type: "fill", source: "v-parcelles", "source-layer": "parcelles", minzoom: PARCEL_ZOOM, paint: { "fill-color": CLEAR, "fill-opacity": 0.62 } });
-  map.addLayer({ id: "filter-hl-line", type: "line", source: "v-parcelles", "source-layer": "parcelles", minzoom: PARCEL_ZOOM, layout: { visibility: "none" }, paint: { "line-color": "#3b1fa8", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.8, 19, 2.5] } });
+  map.addLayer({ id: "filter-hl-line", type: "line", source: "v-parcelles", "source-layer": "parcelles", minzoom: PARCEL_ZOOM, layout: { visibility: "none" }, paint: { "line-color": "#075236", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.8, 19, 2.5] } });
 
   // ── Parcellaire IGN (couverture France entière) : traits, survol, sélection, numéros ──
   map.addLayer({
     id: "parcelles-fill", type: "fill", source: "pci", "source-layer": "parcelle", minzoom: 14,
     paint: {
-      "fill-color": "#6d4aff",
+      "fill-color": "#0c8250",
       "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.3, 0],
     },
   });
@@ -141,18 +141,20 @@ export function addConforvaLayers(map: MlMap, filters: string) {
     paint: { "line-color": "#5b6678", "line-opacity": 0.55, "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.3, 19, 1.2] },
   });
   map.addLayer({ id: "batiments-fill", type: "fill", source: "pci", "source-layer": "batiment", minzoom: 16, layout: { visibility: "none" }, paint: { "fill-color": "#6b7a90", "fill-opacity": 0.55 } });
-  map.addLayer({ id: "parcelle-selected", type: "line", source: "pci", "source-layer": "parcelle", filter: ["==", ["get", "idu"], ""], paint: { "line-color": "#6d4aff", "line-width": 3 } });
+  // Parcelle choisie : trait vif bordé de sombre, lisible sur le plan, la photo aérienne et toutes les couleurs de thème
+  map.addLayer({ id: "parcelle-selected-bord", type: "line", source: "pci", "source-layer": "parcelle", filter: ["==", ["get", "idu"], ""], layout: { "line-join": "round" }, paint: { "line-color": "#0a2a1f", "line-width": 7 } });
+  map.addLayer({ id: "parcelle-selected", type: "line", source: "pci", "source-layer": "parcelle", filter: ["==", ["get", "idu"], ""], layout: { "line-join": "round" }, paint: { "line-color": "#c5f04a", "line-width": 3 } });
   map.addLayer({
     id: "parcelles-label", type: "symbol", source: "pci", "source-layer": "parcelle", minzoom: 18,
     layout: { "text-field": ["get", "numero"], "text-size": 11, "text-font": ["Source Sans Pro Regular"] },
-    paint: { "text-color": "#10294a", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
+    paint: { "text-color": "#0f3d2e", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
   });
 
   // Nombre de biens par secteur : sous les noms de lieux, qui restent prioritaires
   map.addLayer({
     id: "mosaique-nb", type: "symbol", source: "v-mosaique", "source-layer": "mosaique-nb", minzoom: DATA_ZOOM, maxzoom: PARCEL_ZOOM,
     layout: { visibility: "none", "text-field": ["to-string", ["get", "n"]], "text-size": 11, "text-font": ["Source Sans Pro Bold"], "text-padding": 0, "symbol-sort-key": ["-", 0, ["get", "n"]] },
-    paint: { "text-color": ["step", ["get", "n"], "#2a1470", 10, "#ffffff"], "text-halo-color": ["step", ["get", "n"], "#ffffff", 10, "#42219f"], "text-halo-width": 1 },
+    paint: { "text-color": ["step", ["get", "n"], "#063b27", 10, "#ffffff"], "text-halo-color": ["step", ["get", "n"], "#ffffff", 10, "#075236"], "text-halo-width": 1 },
   });
 
   // ── Noms de rues, communes et lieux : au-dessus des couleurs, pour toujours se repérer ──
@@ -174,8 +176,8 @@ export function addConforvaLayers(map: MlMap, filters: string) {
   map.addLayer({ id: "sectors-fill", type: "fill", source: "sectors", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.1 } });
   map.addLayer({ id: "sectors-line", type: "line", source: "sectors", paint: { "line-color": ["get", "color"], "line-width": 2, "line-dasharray": [4, 2] } });
   map.addLayer({ id: "sectors-label", type: "symbol", source: "sectors", layout: { "text-field": ["get", "label"], "text-size": 12, "text-font": ["Source Sans Pro Regular"] }, paint: { "text-color": "#0d1626", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
-  map.addLayer({ id: "zone-fill", type: "fill", source: "zone", paint: { "fill-color": "#6d4aff", "fill-opacity": 0.12 } });
-  map.addLayer({ id: "zone-line", type: "line", source: "zone", paint: { "line-color": "#6d4aff", "line-width": 3, "line-dasharray": [2, 1] } });
+  map.addLayer({ id: "zone-fill", type: "fill", source: "zone", paint: { "fill-color": "#0c8250", "fill-opacity": 0.12 } });
+  map.addLayer({ id: "zone-line", type: "line", source: "zone", paint: { "line-color": "#0c8250", "line-width": 3, "line-dasharray": [2, 1] } });
   map.addLayer({ id: "draft-fill", type: "fill", source: "draft", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#3a86ff", "fill-opacity": 0.12 } });
   map.addLayer({ id: "draft-line", type: "line", source: "draft", paint: { "line-color": "#3a86ff", "line-width": 2.5 } });
   map.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 5, "circle-color": "#fff", "circle-stroke-color": "#3a86ff", "circle-stroke-width": 2 } });
@@ -259,7 +261,7 @@ export function syncConforvaLayers(map: MlMap, st: MapUiState) {
   vis("batiments-fill", on("batiments") || st.basemap === "cadastre");
   if (map.getLayer("parcelles-line")) map.setPaintProperty("parcelles-line", "line-opacity", st.basemap === "cadastre" ? 0.9 : 0.55);
 
-  // Filtres actifs : seuls les biens trouvés sont dessinés (tuiles filtrées par le serveur), en violet ; sinon la couleur du thème
+  // Filtres actifs : seuls les biens trouvés sont dessinés (tuiles filtrées par le serveur), en vert ; sinon la couleur du thème
   const filtersActive = Object.keys(st.filters).length > 0;
   const colored = filtersActive || st.theme !== "aucun";
   vis("mosaique-fill", colored);
@@ -274,7 +276,7 @@ export function syncConforvaLayers(map: MlMap, st: MapUiState) {
       ? ["interpolate", ["linear"], ["max", ["get", "soc"], ["get", "pub"]], 3, 0, 10, 0.3 * k, 40, 0.75 * k]
       : (filtersActive ? 0.8 : 0.6) * k);
   }
-  if (map.getLayer("vparcelles-fill")) map.setPaintProperty("vparcelles-fill", "fill-color", filtersActive ? "#8566ff" : PARCEL_FILL[st.theme]);
+  if (map.getLayer("vparcelles-fill")) map.setPaintProperty("vparcelles-fill", "fill-color", filtersActive ? "#1fb673" : PARCEL_FILL[st.theme]);
 
   // Calques importés
   vis("plu-fill", on("plu"));
@@ -294,7 +296,7 @@ export function syncConforvaLayers(map: MlMap, st: MapUiState) {
   applyResultOpacity(map, st.resultOpacity ?? 1);
 
   // Parcelle sélectionnée
-  if (map.getLayer("parcelle-selected")) map.setFilter("parcelle-selected", ["==", ["get", "idu"], st.selected?.idu ?? ""]);
+  for (const id of ["parcelle-selected-bord", "parcelle-selected"]) if (map.getLayer(id)) map.setFilter(id, ["==", ["get", "idu"], st.selected?.idu ?? ""]);
 }
 
 export function setGeoJson(map: MlMap, source: "zone" | "draft" | "sectors", fc: GeoJSON.FeatureCollection) {

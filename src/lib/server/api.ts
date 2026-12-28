@@ -1,16 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodType } from "zod";
+import { couvre, type Plan } from "@/config/offres";
 import { getUser, type User } from "./auth";
 import { isWriteBlocked } from "./db";
+import { offreRequise } from "./garde";
 import { ScopeBusy, ScopeTooWide } from "./shards";
 
 type Ctx<P> = { params: Promise<P> };
 
 /**
- * Enrobe un Route Handler : authentification (défense en profondeur après le middleware), validation Zod du corps, gestion d'erreurs.
+ * Enrobe un Route Handler : authentification (défense en profondeur après le middleware), offre, validation Zod du corps, gestion d'erreurs.
+ * `plan` : offre minimale (« essentiel » par défaut) ; `null` pour les routes ouvertes à tout compte (mot de passe, paiement…).
  */
 export function route<P extends Record<string, string> = Record<string, string>, B = undefined>(
-  opts: { body?: ZodType<B>; admin?: boolean },
+  opts: { body?: ZodType<B>; admin?: boolean; plan?: Plan | null },
   fn: (a: { req: NextRequest; user: User; params: P; body: B }) => Promise<unknown>,
 ) {
   return async (req: NextRequest, ctx: Ctx<P>) => {
@@ -23,6 +26,8 @@ export function route<P extends Record<string, string> = Record<string, string>,
     }
     if (!user) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
     if (opts.admin && !user.isAdmin) return NextResponse.json({ error: "réservé aux administrateurs" }, { status: 403 });
+    const min = opts.plan === undefined ? "essentiel" : opts.plan;
+    if (min && !couvre(user.plan, min)) return offreRequise(min);
     let body = undefined as B;
     if (opts.body) {
       const parsed = opts.body.safeParse(await req.json().catch(() => null));

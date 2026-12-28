@@ -146,8 +146,14 @@ export function VerifyEmail({ token }: { token: string | null }) {
   return <AuthCard title="Lien non valable" intro={`${state} Connectez-vous avec votre mot de passe pour recevoir un nouveau lien.`}><Button asChild size="lg" className="w-full"><Link href="/login">Se connecter</Link></Button></AuthCard>;
 }
 
-export function AuthorizeForm({ params, compte, site }: { params: Record<string, string | undefined>; compte: string; site: string | null }) {
+export function AuthorizeForm({ params, compte, site, pro }: { params: Record<string, string | undefined>; compte: string; site: string | null; pro: boolean }) {
   const { busy, submit, error } = useSubmit();
+  if (!pro)
+    return (
+      <AuthCard title="Claude fait partie de l'offre Pro" intro={`Le compte ${compte} n'a pas cette offre. Prenez-la, puis relancez la connexion.`}>
+        <Button asChild size="lg" className="w-full"><Link href="/abonnement?offre=pro">Voir l&apos;offre Pro</Link></Button>
+      </AuthCard>
+    );
   if (!site) return <AuthCard title="Lien incomplet" intro="Relancez la connexion depuis Claude.">{null}</AuthCard>;
   return (
     <AuthCard

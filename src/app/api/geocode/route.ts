@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { garde } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 
@@ -79,6 +80,8 @@ async function searchAddress(q: string): Promise<GeocodeHit[]> {
 }
 
 export async function GET(req: NextRequest) {
+  const refus = await garde();
+  if (refus) return refus;
   const parsed = querySchema.safeParse({ q: req.nextUrl.searchParams.get("q") });
   if (!parsed.success) return NextResponse.json({ hits: [] });
   const q = parsed.data.q;

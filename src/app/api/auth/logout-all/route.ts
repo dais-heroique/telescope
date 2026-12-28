@@ -7,7 +7,7 @@ import { fail } from "@/lib/server/auth-route";
 export const runtime = "nodejs";
 
 /** Déconnecte tous les autres appareils (et Claude, s'il était connecté). */
-export const POST = route({}, async ({ user }) => {
+export const POST = route({ plan: null }, async ({ user }) => {
   if (!(await accountById(user.id))) return fail(403, "Cet accès n'est pas un compte personnel.");
   return openSession(NextResponse.json({ ok: true }), user.id, await revokeSessions(user.id));
 });

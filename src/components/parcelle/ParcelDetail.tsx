@@ -53,7 +53,7 @@ function Aerial({ base }: { base: ParcelBase }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={aerialUrl(bb, W, H)} alt="Photo aérienne de la parcelle" className="block w-full" width={W} height={H} loading="lazy" />
       <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 size-full" aria-hidden>
-        {rings.map((d, i) => <path key={i} d={d} fill="rgba(109,74,255,0.25)" stroke="#6d4aff" strokeWidth="2.5" />)}
+        {rings.map((d, i) => <path key={i} d={d} fill="rgba(197,240,74,0.35)" stroke="#0c8250" strokeWidth="2.5" />)}
       </svg>
       <span className="absolute bottom-1 right-1 rounded bg-black/50 px-1 text-[10px] text-white">© IGN</span>
     </div>
@@ -61,17 +61,18 @@ function Aerial({ base }: { base: ParcelBase }) {
 }
 
 function ScoreGauge({ s }: { s: NonNullable<Synthese["score"]> }) {
-  const color = s.value >= 70 ? "#c1121f" : s.value >= 40 ? "#f4a261" : "#8ab17d";
+  // plus la vente est probable, plus le vert est soutenu
+  const [texte, barre] = s.value >= 40 ? ["text-beacon", "bg-beacon"] : ["text-muted-foreground", "bg-muted-foreground/60"];
   return (
     <div className="rounded-lg border p-3">
       <div className="flex items-end justify-between">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Probabilité de vente</p>
-        <p className="text-2xl font-bold" style={{ color }}>{s.value}<span className="text-sm text-muted-foreground">/100</span></p>
+        <p className={`text-2xl font-bold ${texte}`}>{s.value}<span className="text-sm text-muted-foreground">/100</span></p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full" style={{ width: `${s.value}%`, background: color }} /></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${barre}`} style={{ width: `${s.value}%` }} /></div>
       <ul className="mt-3 space-y-1 text-xs">
         {s.factors.map((f) => (
-          <li key={f.label} className="flex justify-between gap-2"><span>{f.label}{f.detail ? <span className="text-muted-foreground"> — {f.detail}</span> : null}</span><span className={f.points >= 0 ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground"}>{f.points > 0 ? "+" : ""}{f.points}</span></li>
+          <li key={f.label} className="flex justify-between gap-2"><span>{f.label}{f.detail ? <span className="text-muted-foreground"> — {f.detail}</span> : null}</span><span className={f.points >= 0 ? "font-medium text-beacon" : "text-muted-foreground"}>{f.points > 0 ? "+" : ""}{f.points}</span></li>
         ))}
       </ul>
     </div>
@@ -316,7 +317,7 @@ function ProprietaireTab({ base, onOccupants }: { base: ParcelBase; onOccupants:
             <h3 className="font-semibold">À qui ça appartient</h3>
             <div className="flex items-center gap-2 font-medium">{OWNER_TITLE[q.data.type]}{q.data.publicOwner && <Badge variant="secondary">public</Badge>}</div>
             <p className="text-xs text-muted-foreground">{q.data.note}</p>
-            {q.data.warning && <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">{q.data.warning}</p>}
+            {q.data.warning && <p className="rounded-md border bg-muted p-2 text-xs">{q.data.warning}</p>}
             {q.data.copro && <div className="rounded-lg border p-3 text-xs"><p className="font-medium">Copropriété immatriculée</p><p>{q.data.copro.nom ?? q.data.copro.numero} · {q.data.copro.lots ?? "?"} lots</p></div>}
             {owners.map((e) => <EntityCard key={e.siren} e={e} />)}
           </section>
@@ -431,7 +432,7 @@ function EntrepriseTab({ base, onOwner }: { base: ParcelBase; onOwner: () => voi
           <section>
             <h3 className="mb-1 font-semibold">Entreprises installées ici</h3>
             <p className="mb-2 text-xs text-muted-foreground">Ce sont les occupants, souvent locataires. Pour savoir à qui appartient le bien, <button type="button" className="font-medium underline" onClick={onOwner}>voir le propriétaire</button>.</p>
-            {!q.data.available ? <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">L&apos;annuaire officiel des entreprises ne répond pas pour le moment. Réessayez dans quelques minutes.</p>
+            {!q.data.available ? <p className="rounded-md border bg-muted p-2 text-xs">L&apos;annuaire officiel des entreprises ne répond pas pour le moment. Réessayez dans quelques minutes.</p>
               : here.length === 0 ? <p className="text-xs">Aucune entreprise en activité déclarée sur cette parcelle.</p> : <OccupantList list={here} />}
           </section>
           {near.length > 0 && <details><summary className="cursor-pointer font-semibold">Juste à côté ({near.length})</summary><div className="mt-2"><OccupantList list={near} /></div></details>}

@@ -13,7 +13,7 @@ const body = searchSchema.omit({ limit: true, offset: true, sort: true }).extend
 interface Row { idu: string; contenance: number | null; surface_libre: number | null; plu_type: string | null; lon: number; lat: number; adresse: string | null; pm_siren: string | null; is_pm: number; geom: ArrayBuffer }
 
 /** Agrégats de parcelles contiguës dans la sélection (filtres + zone/emprise), avec surface constructible INDICATIVE. */
-export const POST = route({ body }, async ({ body }) => {
+export const POST = route({ plan: "pro", body }, async ({ body }) => {
   const { minArea, ...search } = body;
   const res = await searchParcels<Row>({ ...search, sort: "surface", limit: 500, offset: 0 }, { columns: "f.idu, f.contenance, f.surface_libre, f.plu_type, f.lon, f.lat, f.adresse, f.pm_siren, f.is_pm, f.geom", rawLimit: 5000 });
   if (res.tooWide) return Response.json({ error: "zone trop large : zoomez ou dessinez une zone" }, { status: 400 });

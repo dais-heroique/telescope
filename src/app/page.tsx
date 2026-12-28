@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PiedDePage } from "@/components/accueil/Cadre";
 import { Plan } from "@/components/accueil/Plan";
+import { Tarifs } from "@/components/offres/Tarifs";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { getUser } from "@/lib/server/auth";
@@ -32,16 +33,19 @@ const SUITE = [
 
 export default async function Accueil() {
   const connecte = Boolean(await getUser().catch(() => null));
-  const cta = connecte ? (
-    <Button asChild variant="beacon" size="lg"><Link href="/carte">Ouvrir la carte</Link></Button>
+  const cta = (variant: "default" | "vif") => connecte ? (
+    <Button asChild variant={variant} size="lg"><Link href="/carte">Ouvrir la carte</Link></Button>
   ) : (
-    <Button asChild variant="beacon" size="lg"><Link href="/inscription">Créer un compte</Link></Button>
+    <Button asChild variant={variant} size="lg"><Link href="/inscription">Créer un compte</Link></Button>
   );
   return (
     <div className={titre.variable}>
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
         <Logo />
-        {!connecte && <Button asChild variant="ghost"><Link href="/login">Se connecter</Link></Button>}
+        <nav className="flex items-center gap-1" aria-label="Principal">
+          <Button asChild variant="ghost"><a href="#tarifs">Tarifs</a></Button>
+          {!connecte && <Button asChild variant="ghost"><Link href="/login">Se connecter</Link></Button>}
+        </nav>
       </header>
 
       <main>
@@ -51,7 +55,7 @@ export default async function Accueil() {
             <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-muted-foreground">
               Conforva réunit sur une carte ce que l&apos;État publie sur chaque parcelle de France. Vous dites ce que vous cherchez, la carte vous montre où c&apos;est.
             </p>
-            <div className="mt-8">{cta}</div>
+            <div className="mt-8">{cta("default")}</div>
           </div>
           <Plan />
         </section>
@@ -86,10 +90,23 @@ export default async function Accueil() {
           </figure>
         </section>
 
-        <section className="bg-[#10294a] text-white">
+        <section id="tarifs" className="scroll-mt-4 border-t bg-card">
+          <div className="mx-auto max-w-6xl px-5 py-16 lg:py-20">
+            <h2 className="titre text-4xl font-bold leading-[1.08] lg:text-5xl lg:leading-[1.05]">Deux offres, sans engagement.</h2>
+            <div className="mt-8">
+              <Tarifs action={(o) => (
+                <Button asChild size="lg" className="w-full" variant={o.id === "pro" ? "vif" : "default"}>
+                  <Link href={connecte ? `/abonnement?offre=${o.id}` : `/inscription?next=${encodeURIComponent(`/abonnement?offre=${o.id}`)}`}>Choisir {o.nom}</Link>
+                </Button>
+              )} />
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-[#0f3d2e] text-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-12">
             <h2 className="titre text-3xl font-bold lg:text-4xl">Commencez par votre ville.</h2>
-            {cta}
+            {cta("vif")}
           </div>
         </section>
       </main>

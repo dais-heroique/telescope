@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Plan } from "@/config/offres";
 import departements from "@/lib/geo/departements.json";
 import { STAGE_KEYS } from "@/lib/crm/types";
 import { filtersSchema } from "@/lib/filters";
@@ -25,7 +26,7 @@ import { depOf, manifestFor, ScopeBusy, ScopeTooWide, withData } from "../shards
 export interface Ctx {
   origin: string;
   /** Compte pour lequel Claude agit : seules ses données de CRM sont visibles. */
-  user: { id: string; email: string };
+  user: { id: string; email: string; plan: Plan | null };
 }
 
 export interface Tool {
