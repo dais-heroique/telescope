@@ -2,9 +2,10 @@ import { gzipSync } from "node:zlib";
 import { NextResponse, type NextRequest } from "next/server";
 import { parseFilters } from "@/lib/filters";
 import { landCanMatch } from "@/lib/server/overview";
-import { ScopeBusy, ScopeTooWide, tileBBox, withData, withOverview } from "@/lib/server/shards";
+import { HorsZone, ScopeBusy, ScopeTooWide, tileBBox, withData, withOverview } from "@/lib/server/shards";
 import { isExternalLayer, isWide, MIN_ZOOM, renderTile, renderWideTile, TILE_LAYERS, type TileLayer } from "@/lib/server/tiles";
-import { garde } from "@/lib/server/garde";
+import { gardeZone } from "@/lib/server/garde";
+import { cleTuiles } from "@/lib/server/zones";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,14 +15,15 @@ export const dynamic = "force-dynamic";
  * (le middleware authentifie avant le cache CDN ; les données sont des données publiques).
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: string; z: string; x: string; y: string }> }) {
-  const refus = await garde();
-  if (refus) return refus;
+  return gardeZone("essentiel", async (user) => {
   const { layer, z, x, y } = await ctx.params;
   const zi = Number(z), xi = Number(x), yi = Number(y.replace(/\.pbf$/, ""));
   if (!TILE_LAYERS.includes(layer as TileLayer) || ![zi, xi, yi].every(Number.isInteger) || zi < 0 || zi > 22 || xi < 0 || yi < 0 || xi >= 2 ** zi || yi >= 2 ** zi) {
     return NextResponse.json({ error: "tuile invalide" }, { status: 400 });
   }
-  const headers = { "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400", "Content-Type": "application/x-protobuf" };
+  // Seule une adresse portant la clé des départements de la personne peut être gardée par le cache public
+  const commun = user !== null && req.nextUrl.searchParams.get("k") === cleTuiles(user.deps);
+  const headers = { "Cache-Control": commun ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "private, max-age=300", "Content-Type": "application/x-protobuf" };
   if (zi < MIN_ZOOM[layer as TileLayer]) return new NextResponse(null, { status: 204, headers });
 
   let filters;
@@ -44,8 +46,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
     return new Response(new Uint8Array(mvt), { headers });
   } catch (e) {
     if (e instanceof ScopeTooWide) return new NextResponse(null, { status: 204, headers });
+    if (e instanceof HorsZone) return new NextResponse(null, { status: 204, headers });
     if (e instanceof ScopeBusy) return new NextResponse(null, { status: 503, headers: { "Retry-After": "2" } });
     console.error("tile error", layer, zi, xi, yi, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
   }
+  });
 }

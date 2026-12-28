@@ -8,6 +8,7 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { ESSAI_JOURS } from "@/config/offres";
 import { getUser } from "@/lib/server/auth";
+import { iaPrete } from "@/lib/server/faisabilite/ia";
 import { titre } from "./fonts";
 import carte from "../../public/accueil/carte.webp";
 
@@ -96,7 +97,9 @@ export default async function Accueil() {
             <h2 className="titre text-4xl font-bold leading-[1.08] lg:text-5xl lg:leading-[1.05]">{ESSAI_JOURS} jours gratuits, puis sans engagement.</h2>
             <p className="mt-4 max-w-[60ch] leading-relaxed text-muted-foreground">Choisissez une offre et essayez-la en entier. Si vous arrêtez avant la fin des {ESSAI_JOURS} jours, vous ne payez rien.</p>
             <div className="mt-8">
-              <Tarifs action={(o) => (
+              <Tarifs action={(o) => o.id === "ultime" && !iaPrete() ? (
+                <p className="flex h-11 items-center font-medium text-muted-foreground">Bientôt disponible</p>
+              ) : (
                 <Button asChild size="lg" className="w-full" variant={o.id === "pro" ? "vif" : "outline"}>
                   <Link href={connecte ? `/abonnement?offre=${o.id}` : `/inscription?next=${encodeURIComponent(`/abonnement?offre=${o.id}`)}`}>{connecte ? `Choisir ${o.nom}` : `Essayer ${o.nom}`}</Link>
                 </Button>

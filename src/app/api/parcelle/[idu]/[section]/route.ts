@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getBase } from "@/lib/server/parcelle/base";
-import { ScopeBusy, withData } from "@/lib/server/shards";
+import { HorsZone, ScopeBusy, withData } from "@/lib/server/shards";
 import { getBati } from "@/lib/server/parcelle/bati";
 import { getEnergie } from "@/lib/server/parcelle/energie";
 import { getEntreprise } from "@/lib/server/parcelle/entreprise";
@@ -12,7 +12,7 @@ import { getRisques } from "@/lib/server/parcelle/risques";
 import { getSynthese } from "@/lib/server/parcelle/synthese";
 import { getUrbanisme } from "@/lib/server/parcelle/urbanisme";
 import { getVentes } from "@/lib/server/parcelle/ventes";
-import { garde } from "@/lib/server/garde";
+import { gardeZone } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -29,8 +29,7 @@ const params = z.object({
 });
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ idu: string; section: string }> }) {
-  const refus = await garde();
-  if (refus) return refus;
+  return gardeZone("essentiel", async () => {
   const { idu, section } = await ctx.params;
   if (!SECTIONS.includes(section as Section)) return NextResponse.json({ error: "section inconnue" }, { status: 404 });
   const q = params.safeParse(Object.fromEntries(req.nextUrl.searchParams));
@@ -54,8 +53,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ idu: string
     return NextResponse.json(data, { headers: { "Cache-Control": "private, max-age=120" } });
     });
   } catch (e) {
+    if (e instanceof HorsZone) throw e;
     if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
     console.error("parcelle", section, idu, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
   }
+  });
 }

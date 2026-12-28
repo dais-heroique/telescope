@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, ExternalLink, Flame, Landmark, Loader2, MapPin, ShieldAlert, Zap } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Building2, DraftingCompass, ExternalLink, Flame, Landmark, Loader2, MapPin, ShieldAlert, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DPE_COLORS } from "@/config/layers";
 import { MailDialog } from "@/components/courriers/MailDialog";
-import { useOffre } from "@/components/offres/contexte";
+import { useAcces, useOffre } from "@/components/offres/contexte";
+import { HorsOffre } from "@/components/offres/HorsOffre";
+import { depOf } from "@/lib/geo/departements";
 import { ReserveDialog } from "@/components/offres/ReserveDialog";
 import { couvre } from "@/config/offres";
 import { crm, useCrmMutation, useLeadByIdu, useUsers } from "@/components/crm/hooks";
@@ -87,6 +90,7 @@ function SyntheseTab({ base }: { base: ParcelBase }) {
   return (
     <div className="space-y-3">
       <Aerial base={base} />
+      <Button asChild className="w-full"><Link href={`/faisabilite?p=${base.idu}`}><DraftingCompass /> Que peut-on construire ?</Link></Button>
       <div className="flex flex-wrap gap-1.5">
         <Button asChild size="sm" variant="outline"><a href={base.links.streetView} target="_blank" rel="noreferrer"><MapPin /> Street View</a></Button>
         <Button asChild size="sm" variant="outline"><a href={base.links.geoportail} target="_blank" rel="noreferrer"><ExternalLink /> Géoportail</a></Button>
@@ -506,8 +510,12 @@ function NotesList({ leadId }: { leadId: string }) {
 const TABS = ["Synthèse", "Bâti", "Ventes", "Énergie", "Urbanisme", "Propriétaire", "Occupants", "Risques", "Loyers", "Environnement", "CRM"] as const;
 
 export function ParcelDetail({ idu, compact = false }: { idu: string; compact?: boolean }) {
-  const base = useQuery({ queryKey: ["parcelle", idu, "base"], queryFn: () => getJson<ParcelBase>(`/api/parcelle/${idu}`) });
+  const { deps } = useAcces();
+  const dep = depOf(idu);
+  const hors = deps !== null && !deps.includes(dep);
+  const base = useQuery({ enabled: !hors, queryKey: ["parcelle", idu, "base"], queryFn: () => getJson<ParcelBase>(`/api/parcelle/${idu}`) });
   const [tab, setTab] = useState<(typeof TABS)[number]>("Synthèse");
+  if (hors) return <HorsOffre dep={dep} className="p-4" />;
   if (base.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Chargement de la parcelle…</p>;
   if (base.error || !base.data) return <p className="p-4 text-sm text-destructive">Parcelle introuvable ({(base.error as Error | null)?.message ?? idu}).</p>;
   const b = base.data;

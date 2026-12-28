@@ -3,8 +3,8 @@ import type { ZodType } from "zod";
 import { couvre, type Plan } from "@/config/offres";
 import { getUser, type User } from "./auth";
 import { isWriteBlocked } from "./db";
-import { offreRequise } from "./garde";
-import { ScopeBusy, ScopeTooWide } from "./shards";
+import { offreRequise, refusZone } from "./garde";
+import { dansZone, HorsZone, ScopeBusy, ScopeTooWide } from "./shards";
 
 type Ctx<P> = { params: Promise<P> };
 
@@ -35,10 +35,12 @@ export function route<P extends Record<string, string> = Record<string, string>,
       body = parsed.data;
     }
     try {
-      const out = await fn({ req, user, params: await ctx.params, body });
+      const params = await ctx.params;
+      const out = await dansZone(user.deps, () => fn({ req, user, params, body }));
       return out instanceof Response ? out : NextResponse.json(out ?? { ok: true });
     } catch (e) {
       if (e instanceof Response) return e;
+      if (e instanceof HorsZone) return refusZone(e);
       if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
       if (e instanceof ScopeTooWide) return NextResponse.json({ error: "zone trop large : zoomez ou dessinez une zone plus petite" }, { status: 400 });
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}`, e instanceof Error ? e.message : e);

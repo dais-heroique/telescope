@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseFilters } from "@/lib/filters";
 import { countIn, landCanMatch } from "@/lib/server/overview";
 import { ScopeBusy, ScopeTooWide, withOverview } from "@/lib/server/shards";
-import { garde } from "@/lib/server/garde";
+import { gardeZone } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +12,7 @@ const bboxSchema = z.tuple([z.number().min(-180).max(180), z.number().min(-85).m
 
 /** Nombre de biens correspondant aux filtres dans la vue large : /api/compte?bbox=o,s,e,n&f=<filtres> → { total } (null si indisponible). */
 export async function GET(req: NextRequest) {
-  const refus = await garde();
-  if (refus) return refus;
+  return gardeZone("essentiel", async () => {
   const bb = bboxSchema.safeParse((req.nextUrl.searchParams.get("bbox") ?? "").split(",").map(Number));
   if (!bb.success || bb.data[2] - bb.data[0] > 2.5 || bb.data[3] - bb.data[1] > 2) return NextResponse.json({ total: null });
   let filters;
@@ -30,4 +29,5 @@ export async function GET(req: NextRequest) {
     console.error("compte", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
   }
+  });
 }

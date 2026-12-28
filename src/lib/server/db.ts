@@ -90,6 +90,10 @@ create table if not exists subscriptions (
   cancel_at_end integer not null default 0, checked_at integer not null default 0
 );
 create index if not exists subscriptions_customer on subscriptions (customer_id);
+-- Départements choisis, pour les offres qui ne couvrent pas toute la France
+create table if not exists account_departements (
+  account_id text not null, dep text not null, chosen_at integer not null default (unixepoch()), primary key (account_id, dep)
+);
 -- Limitation des essais de connexion, commune à toutes les instances du serveur
 create table if not exists auth_attempts (key text primary key, n integer not null, reset_at integer not null);
 
@@ -134,10 +138,16 @@ create table if not exists oppositions (
   owner text not null, key text not null, address text not null, reason text, created_by text, created_at integer not null default (unixepoch()), primary key (owner, key)
 );
 create table if not exists agencies (owner text primary key, value text not null);
+-- Études de faisabilité : « donnees » et « resultat » sont du JSON
+create table if not exists faisabilites (
+  id text primary key, owner text not null, titre text not null, programme text not null, statut text not null default 'en_cours', etape text, erreur text,
+  donnees text, resultat text, created_at integer not null default (unixepoch()), updated_at integer not null default (unixepoch())
+);
+create index if not exists faisabilites_owner on faisabilites (owner, created_at desc);
 `;
 
 /** Tables portant des données d'un compte, dans l'ordre de suppression. */
-export const OWNED_TABLES = ["notes", "tasks", "leads", "contacts", "activity", "sectors", "templates", "mailings", "oppositions", "agencies"] as const;
+export const OWNED_TABLES = ["notes", "tasks", "leads", "contacts", "activity", "sectors", "templates", "mailings", "oppositions", "agencies", "faisabilites"] as const;
 
 /**
  * Avant les comptes, les données étaient communes (tables ci-dessous, sans propriétaire). Elles sont recopiées une seule fois dans l'espace

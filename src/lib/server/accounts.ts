@@ -71,7 +71,7 @@ export async function revokeSessions(id: string): Promise<number> {
 export async function deleteAccount(id: string) {
   await ensureSchema();
   await db().batch(
-    [...OWNED_TABLES.map((t) => ({ sql: `delete from ${t} where owner = ?`, args: [id] })), { sql: "delete from account_tokens where account_id = ?", args: [id] }, { sql: "delete from subscriptions where account_id = ?", args: [id] }, { sql: "delete from accounts where id = ?", args: [id] }],
+    [...OWNED_TABLES.map((t) => ({ sql: `delete from ${t} where owner = ?`, args: [id] })), { sql: "delete from account_tokens where account_id = ?", args: [id] }, { sql: "delete from subscriptions where account_id = ?", args: [id] }, { sql: "delete from account_departements where account_id = ?", args: [id] }, { sql: "delete from accounts where id = ?", args: [id] }],
     "write",
   );
   forget(id);

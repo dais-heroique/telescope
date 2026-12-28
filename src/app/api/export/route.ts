@@ -1,10 +1,10 @@
 import ExcelJS from "exceljs";
-import { ScopeBusy } from "@/lib/server/shards";
+import { HorsZone, ScopeBusy } from "@/lib/server/shards";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { BOOL_KEYS } from "@/lib/export-columns";
 import { exportSelect, searchParcels, searchSchema } from "@/lib/server/search";
-import { garde } from "@/lib/server/garde";
+import { gardeZone } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,8 +25,7 @@ const csvCell = (v: unknown) => {
 
 /** Export illimité (plafonné à 100 000 lignes) de la sélection : zone dessinée ou emprise de la carte + filtres. */
 export async function POST(req: NextRequest) {
-  const refus = await garde("avance");
-  if (refus) return refus;
+  return gardeZone("avance", async () => {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
   const { format, columns, ...search } = parsed.data;
@@ -49,8 +48,10 @@ export async function POST(req: NextRequest) {
     const buf = await wb.xlsx.writeBuffer();
     return new Response(new Uint8Array(buf as ArrayBuffer), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${name}.xlsx"`, "X-Rows": String(res.rows.length) } });
   } catch (e) {
+    if (e instanceof HorsZone) throw e;
     if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
     console.error("export", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
   }
+  });
 }

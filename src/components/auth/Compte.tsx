@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { BoutonStripe } from "@/components/offres/BoutonStripe";
 import { offre, type Plan } from "@/config/offres";
+import { nomDep } from "@/lib/geo/departements";
 import { passwordProblem, PASSWORD_MIN } from "@/lib/auth/rules";
 import { Field, FormError, send, useSubmit } from "./ui";
 
@@ -39,7 +40,7 @@ function Abonnement({ abo }: { abo: Abo | null }) {
   );
 }
 
-export function Compte({ email, name, partage, abo }: { email: string; name: string | null; partage: boolean; abo: Abo | null }) {
+export function Compte({ email, name, partage, abo, deps }: { email: string; name: string | null; partage: boolean; abo: Abo | null; deps: string[] | null }) {
   return (
     <main className="mx-auto max-w-2xl px-5 py-6">
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
@@ -55,6 +56,11 @@ export function Compte({ email, name, partage, abo }: { email: string; name: str
       ) : (
         <>
           <Abonnement abo={abo} />
+          {deps && (
+            <Bloc title={deps.length > 1 ? "Mes départements" : "Mon département"} intro={deps.length ? `${deps.map(nomDep).join(", ")}.` : "Aucun département choisi pour le moment."}>
+              <Button asChild variant="outline"><Link href="/departements">{deps.length ? "Voir ou modifier" : "Choisir"}</Link></Button>
+            </Bloc>
+          )}
           <Nom name={name} />
           <MotDePasse />
           <Appareils />

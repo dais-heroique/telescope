@@ -39,8 +39,12 @@ const RASTERS: RasterDef[] = [
 const wmtsUrl = (r: RasterDef) =>
   `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${encodeURIComponent(r.layer)}&STYLE=${encodeURIComponent(r.style)}&FORMAT=image/png&TILEMATRIXSET=${r.tms}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
 
+let cle = "";
+/** Clé des tuiles : identifie les départements ouverts à la personne (voir cleTuiles côté serveur). */
+export const setCleTuiles = (k: string) => void (cle = k);
+
 function tileUrl(layer: Src, f: string) {
-  return `${TILE_SCHEME}://api/tiles/${layer}/{z}/{x}/{y}.pbf?gz=1${FILTERED.includes(layer) && f ? `&f=${f}` : ""}`;
+  return `${TILE_SCHEME}://api/tiles/${layer}/{z}/{x}/{y}.pbf?gz=1&k=${cle}${FILTERED.includes(layer) && f ? `&f=${f}` : ""}`;
 }
 
 const isNum = (k: string): ExpressionSpecification => ["==", ["typeof", ["get", k]], "number"];
@@ -301,4 +305,16 @@ export function syncConforvaLayers(map: MlMap, st: MapUiState) {
 
 export function setGeoJson(map: MlMap, source: "zone" | "draft" | "sectors", fc: GeoJSON.FeatureCollection) {
   (map.getSource(source) as GeoJSONSource | undefined)?.setData(fc);
+}
+
+/** Grise la carte hors des départements ouverts (contours simplifiés : le serveur reste juge à la limite). */
+export async function addMasque(map: MlMap, deps: string[]) {
+  const fc = (await (await fetch("/departements.geojson")).json()) as GeoJSON.FeatureCollection<GeoJSON.MultiPolygon, { code: string }>;
+  if (!map.getStyle()) return; // carte fermée entre-temps
+  const ouverts = fc.features.filter((f) => deps.includes(f.properties.code));
+  // Les autres départements sont grisés un par un : un seul grand polygone troué se dessine mal quand deux trous se touchent
+  map.addSource("masque", { type: "geojson", data: { type: "FeatureCollection", features: fc.features.filter((f) => !deps.includes(f.properties.code)) } });
+  map.addSource("limites", { type: "geojson", data: { type: "FeatureCollection", features: ouverts } });
+  map.addLayer({ id: "masque", type: "fill", source: "masque", paint: { "fill-color": "#0c1b14", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0.32, 14, 0.2], "fill-antialias": false } });
+  map.addLayer({ id: "limites", type: "line", source: "limites", paint: { "line-color": "#0c8250", "line-width": 2 } });
 }

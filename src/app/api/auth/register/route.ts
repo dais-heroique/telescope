@@ -24,7 +24,8 @@ export const POST = publicRoute(body, async ({ ip, body }) => {
   const account = created ?? (await accountByEmail(body.email));
   if (account && (await allow("mail", account.email, 3, 3600))) {
     const sent = await (account.email_verified_at ? sendAlreadyRegistered(account) : sendVerification(account));
-    if (!sent) return fail(502, "Le compte est créé, mais l'e-mail de confirmation n'est pas parti. Connectez-vous dans quelques minutes pour en recevoir un autre.");
+    // Envoi d'e-mails en panne : l'inscription continue comme si la confirmation n'existait pas, elle sera redemandée plus tard
+    if (!sent) return created ? openSession(NextResponse.json({ ok: true }), created.id, created.session_version) : fail(409, "Un compte existe déjà avec cette adresse.", { field: "email" });
   }
   return NextResponse.json({ ok: true, checkEmail: true });
 });

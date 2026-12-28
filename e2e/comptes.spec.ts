@@ -32,7 +32,15 @@ test("accueil → inscription → paiement → changement d'offre → mot de pas
   await expect(page.getByText("price_essentiel")).toBeVisible();
   await page.getByRole("button", { name: "Valider" }).click();
   await expect(page.getByRole("heading", { name: "Votre essai gratuit commence" })).toBeVisible();
+  await page.goto("/carte");
+  await expect(page).toHaveURL(/\/departements$/); // un seul département, à choisir d'abord
+  await page.getByLabel("Chercher un département").fill("haute sav");
+  await page.getByRole("checkbox", { name: /Haute-Savoie/ }).click();
+  await page.getByRole("button", { name: "Valider et ouvrir la carte" }).click();
+  await page.waitForURL("**/carte**");
   expect(await statut("GET", "/api/crm/leads")).toBe(200);
+  expect(await statut("GET", "/api/parcelle/75101000AB0001")).toBe(403); // hors de son département
+  expect(await statut("POST", "/api/departements", { deps: ["75"] })).toBe(400);
   for (const u of ["/api/export", "/api/etudes", "/api/courriers/generate", "/api/promoteurs", "/api/oauth/authorize"]) expect(await statut("POST", u), u).toBe(402);
   await page.goto("/courriers");
   await page.getByRole("link", { name: "Passer à Avancé" }).click();
@@ -52,6 +60,11 @@ test("accueil → inscription → paiement → changement d'offre → mot de pas
   expect(lien.origin + lien.pathname).toBe("https://claude.ai/customize/connectors");
   expect(lien.searchParams.get("connectorUrl")).toMatch(/\/api\/mcp$/);
   expect(await statut("POST", "/api/promoteurs")).toBe(200);
+
+  expect(await statut("GET", "/api/parcelle/75101000AB0001")).not.toBe(403); // toute la France
+  expect(await statut("GET", "/api/faisabilite")).toBe(402);
+  await page.goto("/faisabilite");
+  await expect(page.getByText("Compris dans l'offre Ultime, à 799 € par mois.")).toBeVisible();
 
   await page.goto("/compte");
   await expect(page.getByText(email)).toBeVisible();

@@ -6,7 +6,9 @@ import type { Map as MlMap, MapGeoJSONFeature, MapLayerMouseEvent } from "maplib
 import { DATA_ZOOM, PARCEL_ZOOM } from "@/config/layers";
 import { baseStyle } from "@/lib/map/styles";
 import { loadTile, TILE_SCHEME } from "@/lib/map/tile-protocol";
-import { addConforvaLayers, setGeoJson, setConforvaTiles, syncConforvaLayers } from "@/lib/map/conforva-layers";
+import { useAcces } from "@/components/offres/contexte";
+import { empriseDep } from "@/lib/geo/departements";
+import { addConforvaLayers, addMasque, setCleTuiles, setGeoJson, setConforvaTiles, syncConforvaLayers } from "@/lib/map/conforva-layers";
 import { circlePolygon, haversine } from "@/lib/parcelle/geo";
 import { encodeFilters } from "@/lib/filters";
 import { useUi } from "@/lib/store";
@@ -66,7 +68,20 @@ function sectorText(p: Record<string, unknown>): { title: string; lines: string[
   return { title, lines: [theme === "dpe" && p.fg !== undefined ? `${p.fg} % de logements F ou G` : "", "Cliquez pour voir les parcelles"].filter(Boolean) };
 }
 
+/** Vue de départ : la dernière vue, si elle tombe dans les départements ouverts ; sinon le premier d'entre eux. */
+function vueInitiale(deps: string[] | null): { center: [number, number]; zoom: number } {
+  const [z, lat, lng] = (new URLSearchParams(location.hash.slice(1)).get("map") ?? "").split("/").map(Number);
+  const lien = z && Number.isFinite(lat) && Number.isFinite(lng) ? { center: [lng!, lat!] as [number, number], zoom: z } : null;
+  const vue = lien ?? ((v) => (v ? { center: v.c, zoom: v.z } : null))(savedView());
+  if (!deps?.length) return vue ?? { center: START, zoom: 13 };
+  const dedans = (p: [number, number]) => deps.some((d) => { const b = empriseDep(d); return b && p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]; });
+  if (vue && dedans(vue.center)) return vue;
+  const b = empriseDep(deps[0]!);
+  return { center: b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : START, zoom: 8.6 };
+}
+
 export default function MapView() {
+  const acces = useAcces();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const readyRef = useRef(false);
@@ -81,11 +96,15 @@ export default function MapView() {
   // ── Initialisation unique ─────────────────────────────────────────────
   useEffect(() => {
     if (!container.current || mapRef.current) return;
+    setCleTuiles(acces.cle);
+    const depart = vueInitiale(acces.deps);
+    // MapLibre lit la position dans l'adresse avant nos réglages : on l'écarte si elle est hors des départements ouverts
+    if (location.hash.includes("map=")) history.replaceState(history.state, "", `#map=${depart.zoom}/${depart.center[1]}/${depart.center[0]}`);
     const map = new maplibregl.Map({
       container: container.current,
       style: baseStyle(),
-      center: (!location.hash.includes("map=") && savedView()?.c) || START,
-      zoom: (!location.hash.includes("map=") && savedView()?.z) || 13,
+      center: depart.center,
+      zoom: depart.zoom,
       maxZoom: 20,
       minZoom: 4,
       attributionControl: { compact: true },
@@ -216,6 +235,7 @@ export default function MapView() {
     map.on("load", () => {
       addConforvaLayers(map, encodeFilters(useUi.getState().filters));
       readyRef.current = true;
+      if (acces.deps) void addMasque(map, acces.deps).catch(() => undefined);
       sync();
       pushViewport();
       pushSectors(useUi.getState().sectors);
@@ -333,6 +353,7 @@ export default function MapView() {
       mapRef.current = null;
       readyRef.current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la carte est créée une seule fois
   }, []);
 
   // ── État → carte ──────────────────────────────────────────────────────

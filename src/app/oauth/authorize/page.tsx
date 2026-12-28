@@ -1,3 +1,4 @@
+import { couvre } from "@/config/offres";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthorizeForm } from "@/components/auth/forms";
@@ -18,5 +19,5 @@ export default async function Page({ searchParams }: P) {
     redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${qs}`)}`);
   }
   const site = params.client_id && params.code_challenge && params.redirect_uri && URL.canParse(params.redirect_uri) ? new URL(params.redirect_uri).host : null;
-  return <div className={titre.variable}><AuthorizeForm pro={user.plan === "pro"} params={params} site={site} compte={user.id === ACCESS_USER ? "le code d'accès" : user.email} /></div>;
+  return <div className={titre.variable}><AuthorizeForm pro={couvre(user.plan, "pro")} params={params} site={site} compte={user.id === ACCESS_USER ? "le code d'accès" : user.email} /></div>;
 }

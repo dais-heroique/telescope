@@ -10,7 +10,7 @@ export default function Page() {
       <h2>Ce que nous gardons sur vous</h2>
       <ul>
         <li>Votre adresse e-mail, votre nom si vous l&apos;indiquez, et une empreinte de votre mot de passe. Le mot de passe lui-même n&apos;est jamais enregistré.</li>
-        <li>Ce que vous créez dans Conforva : biens suivis, contacts, notes, tâches, modèles de courrier et historique des envois. Les autres comptes n&apos;y ont pas accès.</li>
+        <li>Ce que vous créez dans Conforva : biens suivis, contacts, notes, tâches, études de faisabilité, modèles de courrier et historique des envois. Les autres comptes n&apos;y ont pas accès.</li>
         <li>Votre offre et son état (active, arrêtée), avec votre numéro de client chez Stripe.</li>
         <li>Le nombre de tentatives de connexion, sous une forme qui ne permet pas de lire votre adresse IP.</li>
       </ul>
@@ -23,7 +23,7 @@ export default function Page() {
         <li>Turso, pour la base de données des comptes, située aux États-Unis.</li>
         <li>Stripe, pour les paiements. Votre numéro de carte est saisi chez Stripe et n&apos;arrive jamais jusqu&apos;à nous.</li>
         <li>Resend, aux États-Unis, pour les e-mails de votre compte.</li>
-        <li>Anthropic, seulement si vous connectez vous-même Claude à Conforva.</li>
+        <li>Anthropic, aux États-Unis, si vous connectez vous-même Claude à Conforva, ou pour préparer une étude de faisabilité. L&apos;étude transmet le terrain, son adresse, les règles d&apos;urbanisme et vos souhaits, jamais votre nom ni votre e-mail.</li>
       </ul>
       <h2>Durée et droits</h2>
       <p>Vos données sont gardées tant que votre compte existe. Vous pouvez le supprimer à tout moment depuis la page « Mon compte » : le compte et tout ce qu&apos;il contient sont alors effacés, et l&apos;abonnement est arrêté. Stripe conserve les factures pendant la durée fixée par la loi.</p>

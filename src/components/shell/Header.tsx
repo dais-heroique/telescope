@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { BarChart3, Command, PanelLeft, KanbanSquare, Mail, Moon, Sparkles, Sun, UserRound } from "lucide-react";
+import { BarChart3, Command, DraftingCompass, PanelLeft, KanbanSquare, Mail, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { MODULE_LIST } from "@/config/modules";
@@ -40,6 +40,9 @@ export function Header() {
         </Button>
         <Button asChild variant="ghost" size="icon" aria-label="Études de zone" title="Études de zone">
           <Link href="/etudes"><BarChart3 /></Link>
+        </Button>
+        <Button asChild variant="ghost" size="icon" aria-label="Études de faisabilité" title="Études de faisabilité">
+          <Link href="/faisabilite"><DraftingCompass /></Link>
         </Button>
         <Button asChild variant="ghost" size="icon" aria-label="Connecter Claude" title="Connecter Claude">
           <Link href="/claude"><Sparkles /></Link>

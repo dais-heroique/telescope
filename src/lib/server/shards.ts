@@ -16,6 +16,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress } from "node:zlib";
+import { depOf, nomDep } from "@/lib/geo/departements";
 import departements from "@/lib/geo/departements.json";
 
 type BBox = [number, number, number, number];
@@ -29,6 +30,16 @@ export class ScopeTooWide extends Error {
   constructor() { super("zone trop large"); }
 }
 
+/** Données demandées hors des départements de l'offre. */
+export class HorsZone extends Error {
+  constructor(dep?: string) { super(dep ? `${nomDep(dep)} n'est pas dans votre offre.` : "Cette zone n'est pas dans vos départements."); }
+}
+
+const zone = new AsyncLocalStorage<string[] | null>();
+/** Limite les données lues par `fn` à ces départements (`null` : toute la France). */
+export const dansZone = <T>(deps: string[] | null, fn: () => Promise<T>) => zone.run(deps, fn);
+const permis = (dep: string) => zone.getStore()?.includes(dep) ?? true;
+
 export const MAX_SHARDS = 8; // SQLite attache au plus 10 bases à une même connexion
 const CACHE_DIR = path.join(os.tmpdir(), "conforva-shards");
 const MANIFEST_TTL = 10 * 60_000;
@@ -41,7 +52,7 @@ export const shardsEnabled = () => {
 };
 
 const repo = () => process.env.DATA_REPO || "dais-heroique/telescope";
-export const depOf = (insee: string) => (insee.startsWith("97") ? insee.slice(0, 3) : insee.slice(0, 2));
+export { depOf };
 const inter = (a: BBox, b: BBox, m = 0) => a[0] <= b[2] + m && a[2] >= b[0] - m && a[1] <= b[3] + m && a[3] >= b[1] - m;
 
 /* ───────── manifests ───────── */
@@ -76,11 +87,15 @@ export async function manifestFor(dep: string): Promise<Manifest | null> {
 /* ───────── sélection des morceaux ───────── */
 export type ScopeSpec = { bbox?: BBox; insees?: string[]; idus?: string[]; near?: boolean };
 
-export async function pickShards(spec: ScopeSpec): Promise<{ manifest: Manifest; shard: ShardInfo }[]> {
+/** `libre` : voisinage d'une parcelle autorisée, y compris de l'autre côté de la limite du département. */
+export async function pickShards(spec: ScopeSpec, libre = false): Promise<{ manifest: Manifest; shard: ShardInfo }[]> {
   const out = new Map<string, { manifest: Manifest; shard: ShardInfo }>();
   const add = (manifest: Manifest, shard: ShardInfo) => out.set(`${manifest.dep}-${shard.id}`, { manifest, shard });
   const insees = new Set<string>([...(spec.insees ?? []), ...(spec.idus ?? []).map((i) => i.slice(0, 5))]);
+  const ouvert = (dep: string) => libre || permis(dep);
+  if (insees.size && ![...insees].some((i) => ouvert(depOf(i)))) throw new HorsZone(depOf([...insees][0]!));
   for (const insee of insees) {
+    if (!ouvert(depOf(insee))) continue;
     const m = await manifestFor(depOf(insee));
     if (!m) continue;
     for (const s of m.shards) {
@@ -91,7 +106,7 @@ export async function pickShards(spec: ScopeSpec): Promise<{ manifest: Manifest;
   }
   if (spec.bbox) {
     const bb = spec.bbox;
-    const deps = Object.entries(departements as unknown as Record<string, BBox>).filter(([, b]) => inter(bb, b, DEP_MARGIN)).map(([d]) => d);
+    const deps = Object.entries(departements as unknown as Record<string, BBox>).filter(([d, b]) => ouvert(d) && inter(bb, b, DEP_MARGIN)).map(([d]) => d);
     for (const dep of deps) {
       const m = await manifestFor(dep);
       if (!m) continue;
@@ -279,7 +294,7 @@ function wideClient(file: string): Client {
  */
 export async function withOverview<T>(bbox: BBox, land: boolean, fn: (files: { main: Client[]; land: Client[] }) => Promise<T>): Promise<T | null> {
   if (!shardsEnabled()) return null;
-  const deps = Object.entries(departements as unknown as Record<string, BBox>).filter(([, b]) => inter(bbox, b, DEP_MARGIN)).map(([d]) => d);
+  const deps = Object.entries(departements as unknown as Record<string, BBox>).filter(([d, b]) => permis(d) && inter(bbox, b, DEP_MARGIN)).map(([d]) => d);
   const seen = (await Promise.all(deps.map(manifestFor))).filter((m): m is Manifest => Boolean(m?.overview && m.shards.some((s) => inter(bbox, s.bbox) && s.communes.some((c) => inter(bbox, c.bbox, 0.005)))));
   if (!seen.length) return null;
   if (seen.length > MAX_WIDE) throw new ScopeTooWide();
@@ -306,6 +321,7 @@ export const scopedClient = () => als.getStore()?.client;
 export async function withData<T>(spec: ScopeSpec, fn: () => Promise<T>): Promise<T> {
   if (!shardsEnabled()) return fn();
   const picked = await pickShards(spec);
+  if (!picked.length && spec.bbox && zone.getStore()) throw new HorsZone();
   if (!picked.length) return als.run({ client: null }, fn);
   let acq = await acquire(picked);
   try {
@@ -315,7 +331,7 @@ export async function withData<T>(spec: ScopeSpec, fn: () => Promise<T>): Promis
         const r = await (await clientFor(acq.files)).execute({ sql: "select lon, lat from parcelles where idu = ?", args: [spec.idus[0]!] });
         const lon = Number(r.rows[0]?.[0]), lat = Number(r.rows[0]?.[1]);
         if (Number.isFinite(lon) && Number.isFinite(lat)) {
-          const extra = await pickShards({ bbox: [lon - 0.02, lat - 0.015, lon + 0.02, lat + 0.015] });
+          const extra = await pickShards({ bbox: [lon - 0.02, lat - 0.015, lon + 0.02, lat + 0.015] }, true);
           const all = new Map(picked.map((p) => [`${p.manifest.dep}-${p.shard.id}`, p]));
           for (const e of extra) all.set(`${e.manifest.dep}-${e.shard.id}`, e);
           if (all.size > picked.length && all.size <= MAX_SHARDS) {

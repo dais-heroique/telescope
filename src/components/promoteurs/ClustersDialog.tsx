@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { MAX_PARCELLES } from "@/lib/faisabilite/types";
 import { fmtM2 } from "@/lib/parcelle/format";
 import { useUi } from "@/lib/store";
 
@@ -44,6 +46,7 @@ export function ClustersDialog({ body, onClose }: { body: Record<string, unknown
                     <span className="block text-muted-foreground">{c.adresse ?? c.idus[0]} · {c.owners} propriétaire(s) · libre {fmtM2(c.surfaceLibre)}</span>
                     <span className="block">Surface de plancher indicative : <strong>≈ {c.floorArea.toLocaleString("fr-FR")} m²</strong></span>
                   </button>
+                  {c.n <= MAX_PARCELLES && <Link href={`/faisabilite?p=${c.idus.join(",")}`} className="mt-1 inline-block px-2 text-xs font-medium underline underline-offset-4">Étudier ce terrain</Link>}
                 </li>
               ))}
             </ul>

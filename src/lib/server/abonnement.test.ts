@@ -26,16 +26,16 @@ const vieillir = (id: string) => D.run("update subscriptions set checked_at = 0 
 
 describe("offres", () => {
   it("chaque offre contient les précédentes, rien sans offre", () => {
-    expect(PLANS.map((p) => PLANS.map((min) => couvre(p, min)))).toEqual([[true, false, false], [true, true, false], [true, true, true]]);
+    expect(PLANS.map((p) => PLANS.map((min) => couvre(p, min)))).toEqual([[true, false, false, false], [true, true, false, false], [true, true, true, false], [true, true, true, true]]);
     expect(couvre(null, "essentiel")).toBe(false);
   });
   it("crée les tarifs manquants dans Stripe une seule fois", async () => {
     await S.tarifs();
-    expect([...F.etat.tarifs.values()].map((p) => [p.product.name, p.unit_amount])).toEqual([["Conforva Essentiel", 7900], ["Conforva Avancé", 14900], ["Conforva Pro", 29900]]);
+    expect([...F.etat.tarifs.values()].map((p) => [p.product.name, p.unit_amount])).toEqual([["Conforva Essentiel", 7900], ["Conforva Avancé", 14900], ["Conforva Pro", 29900], ["Conforva Ultime", 79900]]);
     vi.resetModules(); // autre instance du serveur
     const t = await (await import("./stripe")).tarifs();
     expect(t.prix.pro.id).toBe("price_pro");
-    expect(F.etat.appels.filter((x) => x === "POST prices")).toHaveLength(3);
+    expect(F.etat.appels.filter((x) => x === "POST prices")).toHaveLength(4);
   });
   it("met les paramètres au format de Stripe", () => {
     expect(decodeURIComponent(S.encode({ a: { b: [{ c: 1 }, "x"] }, d: undefined, e: false }).toString())).toBe("a[b][0][c]=1&a[b][1]=x&e=false");

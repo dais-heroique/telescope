@@ -8,7 +8,7 @@ beforeAll(() => {
   process.env.AUTH_SECRET = "test-secret-test-secret-test-secret";
 });
 
-const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true, plan: "pro" as const };
+const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true, deps: null, plan: "pro" as const };
 const redirect = "https://claude.ai/api/mcp/auth_callback";
 const challenge = (v: string) => createHash("sha256").update(v).digest("base64url");
 

@@ -82,9 +82,10 @@ export function useSearchResults() {
     queryKey: ["search", body],
     enabled: !!body,
     placeholderData: (prev) => prev,
+    retry: 1,
     queryFn: async () => {
       const r = await fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, limit: 500, offset: 0 }) });
-      if (!r.ok) throw new Error("recherche impossible");
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Erreur de recherche.");
       return (await r.json()) as Res;
     },
   });
@@ -166,7 +167,7 @@ export function ResultsPanel() {
       <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-8 rounded-md border bg-card px-2 text-xs" aria-label="Trier par">
         {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>Tri : {l}</option>)}
       </select>
-      {q.error && <p className="text-sm text-destructive">Erreur de recherche.</p>}
+      {q.error && <p className="text-sm text-destructive">{(q.error as Error).message}</p>}
       <div ref={parent} className="min-h-0 flex-1 overflow-y-auto" data-testid="results-list">
         <div style={{ height: virt.getTotalSize(), position: "relative" }}>
           {virt.getVirtualItems().map((v) => {

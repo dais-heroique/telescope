@@ -65,7 +65,7 @@ export function tarifs(): Promise<Tarifs> {
         product_data: { name: `Conforva ${o.nom}`, metadata: { offre: o.id } }, expand: ["product"],
       }, `tarif-${cle}`));
     }
-    return { prix, live: prix.pro.livemode };
+    return { prix, live: prix.essentiel.livemode };
   })();
   tarifsVus = { exp: Date.now() + 3600_000, t };
   t.catch(() => (tarifsVus = undefined));
@@ -74,7 +74,8 @@ export function tarifs(): Promise<Tarifs> {
 
 /** Réglages de la page Stripe « gérer mon abonnement » : changer d'offre, résilier, carte, factures. Créés une fois. */
 export async function configurationPortail(t: Tarifs): Promise<string> {
-  const prix = Object.values(t.prix);
+  // L'offre Ultime n'apparaît que lorsque les études de faisabilité fonctionnent
+  const prix = OFFRES.filter((o) => o.id !== "ultime" || process.env.ANTHROPIC_API_KEY).map((o) => t.prix[o.id]);
   const cle = `stripe:portail:${createHash("sha256").update(`v3:${prix.map((p) => p.id).join(":")}:${env("STRIPE_SECRET_KEY").slice(0, 12)}`).digest("hex").slice(0, 16)}`;
   const vu = await appQueryOne<{ value: string }>("select value from settings where key = ?", [cle]);
   if (vu) return vu.value;
