@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Serveur lancé avec AUTH_SECRET, sans BREVO_API_KEY (compte ouvert sans confirmation par e-mail), et avec le faux Stripe :
+// Serveur lancé avec AUTH_SECRET, sans RESEND_API_KEY (compte ouvert sans confirmation par e-mail), et avec le faux Stripe :
 //   node e2e/faux-stripe.mjs 4242
 //   STRIPE_API_URL=http://localhost:4242 STRIPE_SECRET_KEY=sk_test_x
 test("accueil → inscription → paiement → changement d'offre → mot de passe → suppression du compte", async ({ page }) => {

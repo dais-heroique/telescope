@@ -2,10 +2,11 @@ import { EDITEUR } from "@/config/site";
 import { createToken, type Account } from "./accounts";
 
 /**
- * Envoi d'e-mails par Brevo (gratuit jusqu'à 300 par jour, sans nom de domaine). Variables : BREVO_API_KEY et MAIL_FROM (adresse
- * validée chez Brevo). Sans elles, le site fonctionne : les comptes s'ouvrent sans confirmation et « mot de passe oublié » est indisponible.
+ * Envoi d'e-mails par Resend (gratuit jusqu'à 100 par jour), où le domaine conforva.com est déjà déclaré. Variables : RESEND_API_KEY, et
+ * MAIL_FROM pour changer d'expéditeur. Sans la clé, le site fonctionne : les comptes s'ouvrent sans confirmation et « mot de passe oublié »
+ * est indisponible.
  */
-export const mailEnabled = () => Boolean(process.env.BREVO_API_KEY && process.env.MAIL_FROM);
+export const mailEnabled = () => Boolean(process.env.RESEND_API_KEY);
 
 // Adresse fixe : ne jamais la déduire de la requête (un lien de réinitialisation pourrait pointer vers un autre site)
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -20,13 +21,13 @@ ${action ? `<p style="margin:22px 0"><a href="${esc(action.url)}" style="backgro
 ${footer ? `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#586377">${esc(footer)}</p>` : ""}
 </div></body></html>`;
   const text = [...lines, action ? `${action.label} : ${action.url}` : "", footer].filter(Boolean).join("\n\n");
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(10_000),
-    headers: { "api-key": process.env.BREVO_API_KEY!, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ sender: { name: "Conforva", email: process.env.MAIL_FROM }, replyTo: EDITEUR.email ? { name: "Conforva", email: EDITEUR.email } : undefined, to: [{ email: to }], subject, htmlContent: html, textContent: text }),
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: `Conforva <${process.env.MAIL_FROM || "noreply@conforva.com"}>`, reply_to: EDITEUR.email ?? undefined, to: [to], subject, html, text }),
   });
-  if (!res.ok) throw new Error(`e-mail refusé par Brevo : HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`e-mail refusé par Resend : HTTP ${res.status} ${((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? ""}`);
 }
 
 /** `false` si l'envoi a échoué (l'appelant propose alors de réessayer). */

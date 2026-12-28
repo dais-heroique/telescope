@@ -22,7 +22,7 @@ export default function Page() {
         <li>Vercel, pour l&apos;hébergement du site.</li>
         <li>Turso, pour la base de données des comptes, située aux États-Unis.</li>
         <li>Stripe, pour les paiements. Votre numéro de carte est saisi chez Stripe et n&apos;arrive jamais jusqu&apos;à nous.</li>
-        <li>Brevo, en France, pour les e-mails de votre compte.</li>
+        <li>Resend, aux États-Unis, pour les e-mails de votre compte.</li>
         <li>Anthropic, seulement si vous connectez vous-même Claude à Conforva.</li>
       </ul>
       <h2>Durée et droits</h2>
