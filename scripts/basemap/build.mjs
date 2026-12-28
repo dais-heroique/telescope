@@ -1,5 +1,5 @@
 /**
- * Fabrique le fond de carte « Clair » de VIGIE à partir du style officiel « Plan IGN » (tuiles vectorielles de la Géoplateforme) :
+ * Fabrique le fond de carte « Clair » de Conforva à partir du style officiel « Plan IGN » (tuiles vectorielles de la Géoplateforme) :
  * fond blanc, eau bleue, verdure verte, grands axes chauds, noms lisibles ; relief, clôtures, pylônes et autres détails retirés.
  *   node scripts/basemap/build.mjs [style.json]     → src/config/basemap/clair.json
  */

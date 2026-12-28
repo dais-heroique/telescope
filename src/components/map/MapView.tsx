@@ -6,7 +6,7 @@ import type { Map as MlMap, MapGeoJSONFeature, MapLayerMouseEvent } from "maplib
 import { DATA_ZOOM, PARCEL_ZOOM } from "@/config/layers";
 import { baseStyle } from "@/lib/map/styles";
 import { loadTile, TILE_SCHEME } from "@/lib/map/tile-protocol";
-import { addVigieLayers, setGeoJson, setVigieTiles, syncVigieLayers } from "@/lib/map/vigie-layers";
+import { addConforvaLayers, setGeoJson, setConforvaTiles, syncConforvaLayers } from "@/lib/map/conforva-layers";
 import { circlePolygon, haversine } from "@/lib/parcelle/geo";
 import { encodeFilters } from "@/lib/filters";
 import { useUi } from "@/lib/store";
@@ -14,7 +14,7 @@ import { useUi } from "@/lib/store";
 maplibregl.addProtocol(TILE_SCHEME, loadTile);
 
 const START: [number, number] = [6.1294, 45.8992]; // Annecy : vue de départ à la toute première ouverture
-const VIEW_KEY = "vigie:view";
+const VIEW_KEY = "conforva:view";
 
 /** Dernière vue de la carte (centre + zoom), restaurée à la réouverture quand l'adresse n'en porte pas. */
 function savedView(): { c: [number, number]; z: number } | null {
@@ -75,7 +75,7 @@ export default function MapView() {
   function sync() {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    syncVigieLayers(map, useUi.getState());
+    syncConforvaLayers(map, useUi.getState());
   }
 
   // ── Initialisation unique ─────────────────────────────────────────────
@@ -214,7 +214,7 @@ export default function MapView() {
     };
 
     map.on("load", () => {
-      addVigieLayers(map, encodeFilters(useUi.getState().filters));
+      addConforvaLayers(map, encodeFilters(useUi.getState().filters));
       readyRef.current = true;
       sync();
       pushViewport();
@@ -342,7 +342,7 @@ export default function MapView() {
   useEffect(() => {
     const t = setTimeout(() => {
       const map = mapRef.current;
-      if (map && readyRef.current) setVigieTiles(map, filtersKey);
+      if (map && readyRef.current) setConforvaTiles(map, filtersKey);
     }, 250);
     return () => clearTimeout(t);
   }, [filtersKey]);

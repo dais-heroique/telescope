@@ -45,7 +45,7 @@ function useSectorsSync() {
 function usePersistedFilters() {
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("vigie:filters");
+      const raw = localStorage.getItem("conforva:filters");
       const parsed = raw ? filtersSchema.safeParse(JSON.parse(raw)) : null;
       if (parsed?.success) useUi.getState().setFilters(parsed.data);
     } catch {
@@ -54,7 +54,7 @@ function usePersistedFilters() {
     return useUi.subscribe((s, prev) => {
       if (s.filters === prev.filters) return;
       try {
-        localStorage.setItem("vigie:filters", JSON.stringify(s.filters));
+        localStorage.setItem("conforva:filters", JSON.stringify(s.filters));
       } catch {
         /* ignore */
       }
@@ -66,7 +66,7 @@ function usePersistedFilters() {
 function usePersistedOpacity() {
   useEffect(() => {
     try {
-      const v = Number(localStorage.getItem("vigie:opacity"));
+      const v = Number(localStorage.getItem("conforva:opacity"));
       if (Number.isFinite(v) && v >= 0.1 && v <= 1) useUi.getState().setResultOpacity(v);
     } catch {
       /* stockage indisponible */
@@ -74,7 +74,7 @@ function usePersistedOpacity() {
     return useUi.subscribe((s, prev) => {
       if (s.resultOpacity === prev.resultOpacity) return;
       try {
-        localStorage.setItem("vigie:opacity", String(s.resultOpacity));
+        localStorage.setItem("conforva:opacity", String(s.resultOpacity));
       } catch {
         /* ignore */
       }

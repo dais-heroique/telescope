@@ -6,9 +6,9 @@ import { Providers } from "@/components/providers";
 import { VisitCounter } from "@/components/analytics";
 
 export const metadata: Metadata = {
-  title: { default: "VIGIE — Prospection immobilière sur data publique", template: "%s · VIGIE" },
+  title: { default: "Conforva — Prospection immobilière sur data publique", template: "%s · Conforva" },
   description:
-    "VIGIE centralise la donnée immobilière publique française sur une carte : ventes DVF, DPE, cadastre, urbanisme, propriétaires personnes morales, score de probabilité de vente, CRM et courriers.",
+    "Conforva centralise la donnée immobilière publique française sur une carte : ventes DVF, DPE, cadastre, urbanisme, propriétaires personnes morales, score de probabilité de vente, CRM et courriers.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
 };
 

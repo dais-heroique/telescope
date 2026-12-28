@@ -18,7 +18,7 @@ export interface PdfLetter { recipient: Recipient; subject: string; body: string
 /** Un PDF, une page par lettre (une lettre par destinataire). */
 export async function renderLettersPdf(letters: PdfLetter[], s: AgencySettings): Promise<Buffer> {
   const doc = (
-    <Document title="Courriers VIGIE" author={s.agence || "VIGIE"}>
+    <Document title="Courriers Conforva" author={s.agence || "Conforva"}>
       {letters.map((l) => (
         <Page key={l.recipient.idu} size="A4" style={st.page}>
           <View style={st.head}>

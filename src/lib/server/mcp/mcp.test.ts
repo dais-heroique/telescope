@@ -39,10 +39,10 @@ describe("OAuth du connecteur Claude", () => {
 });
 
 describe("serveur MCP", () => {
-  const ctx = { origin: "https://vigie.test", user };
+  const ctx = { origin: "https://conforva.test", user };
   it("répond à initialize en négociant la version du protocole", async () => {
     const r = await handleMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, ctx);
-    expect(r?.result).toMatchObject({ protocolVersion: "2025-03-26", serverInfo: { name: "vigie" } });
+    expect(r?.result).toMatchObject({ protocolVersion: "2025-03-26", serverInfo: { name: "conforva" } });
     const r2 = await handleMessage({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "1999-01-01" } }, ctx);
     expect(r2?.result).toMatchObject({ protocolVersion: "2025-06-18" });
   });

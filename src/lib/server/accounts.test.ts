@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const file = `file:${join(mkdtempSync(join(tmpdir(), "vigie-")), "app.db")}`;
+const file = `file:${join(mkdtempSync(join(tmpdir(), "conforva-")), "app.db")}`;
 process.env.TURSO_DATABASE_URL = file;
 process.env.AUTH_SECRET = "test-secret-test-secret-test-secret";
 
@@ -26,7 +26,7 @@ describe("comptes", () => {
   it("reprend une seule fois les données communes d'avant, sans toucher aux anciennes tables", async () => {
     expect((await C.listContacts("acces@vigie")).map((c) => c.name)).toEqual(["Ancien contact"]);
     await D.run("delete from contacts where id = 'c1'");
-    globalThis.__vigieSchema = undefined;
+    globalThis.__conforvaSchema = undefined;
     expect(await C.listContacts("acces@vigie")).toEqual([]);
     expect(await D.appQuery("select id from crm_contacts")).toHaveLength(1);
     expect(await D.appQuery("select value from agencies where owner = 'acces@vigie'")).toHaveLength(1);

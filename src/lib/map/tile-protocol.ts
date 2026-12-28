@@ -1,10 +1,10 @@
 import type { AddProtocolAction } from "maplibre-gl";
 
 /**
- * Protocole `vigie://` : tuiles compressées (gzip) décompressées dans le navigateur. L'hébergeur ne compresse pas ce type de fichier et
+ * Protocole `conforva://` : tuiles compressées (gzip) décompressées dans le navigateur. L'hébergeur ne compresse pas ce type de fichier et
  * Next.js retire l'en-tête Content-Encoding ; sans cela chaque tuile pèserait 2 à 3 fois plus lourd.
  */
-export const TILE_SCHEME = "vigie";
+export const TILE_SCHEME = "conforva";
 
 export const loadTile: AddProtocolAction = async (params, abort) => {
   const url = `${window.location.origin}/${params.url.slice(TILE_SCHEME.length + 3)}`;

@@ -19,8 +19,8 @@ export const emailSchema = z.string().trim().toLowerCase().max(200).pipe(z.email
 export function safeNext(next: string | null | undefined, fallback = "/carte"): string {
   if (!next || !next.startsWith("/")) return fallback;
   try {
-    const u = new URL(next, "https://vigie.invalid");
-    return u.origin === "https://vigie.invalid" ? u.pathname + u.search + u.hash : fallback;
+    const u = new URL(next, "https://conforva.invalid");
+    return u.origin === "https://conforva.invalid" ? u.pathname + u.search + u.hash : fallback;
   } catch {
     return fallback;
   }

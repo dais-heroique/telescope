@@ -33,7 +33,7 @@ export function ClaudeConnect() {
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
       <h1 className="mb-1 mt-2 text-2xl font-semibold">Connecter Claude</h1>
       <p className="mb-5 text-sm text-muted-foreground">
-        Avec un abonnement Claude (Pro ou plus), sans clé API : Claude peut consulter VIGIE pendant vos conversations — chercher des parcelles, lire les fiches, faire des études de zone et gérer le CRM — pour vous aider à prospecter.
+        Avec un abonnement Claude (Pro ou plus), sans clé API : Claude peut consulter Conforva pendant vos conversations — chercher des parcelles, lire les fiches, faire des études de zone et gérer le CRM — pour vous aider à prospecter.
       </p>
 
       <section className="mb-5 rounded-xl border bg-card p-4">
@@ -50,9 +50,9 @@ export function ClaudeConnect() {
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Mise en place (une seule fois)</h2>
         <ol className="list-decimal space-y-2 pl-5 text-sm">
           <li>Ouvrez <strong>claude.ai</strong> (ou l&apos;application Claude) → <strong>Paramètres</strong> → <strong>Connecteurs</strong>.</li>
-          <li>Choisissez <strong>Ajouter un connecteur personnalisé</strong>, donnez-lui le nom « VIGIE » et collez l&apos;adresse ci-dessus.</li>
-          <li>Claude ouvre une page VIGIE : connectez-vous si besoin, puis cliquez sur <strong>Autoriser Claude</strong>.</li>
-          <li>Dans une conversation, ouvrez le menu des outils et <strong>activez VIGIE</strong>. Posez ensuite vos questions en langage courant.</li>
+          <li>Choisissez <strong>Ajouter un connecteur personnalisé</strong>, donnez-lui le nom « Conforva » et collez l&apos;adresse ci-dessus.</li>
+          <li>Claude ouvre une page Conforva : connectez-vous si besoin, puis cliquez sur <strong>Autoriser Claude</strong>.</li>
+          <li>Dans une conversation, ouvrez le menu des outils et <strong>activez Conforva</strong>. Posez ensuite vos questions en langage courant.</li>
         </ol>
         <p className="mt-2 text-xs text-muted-foreground">
           Si l&apos;option « connecteur personnalisé » n&apos;apparaît pas dans votre compte, elle n&apos;est pas encore disponible pour votre offre ou doit être activée par l&apos;administrateur de votre organisation.
@@ -82,7 +82,7 @@ export function ClaudeConnect() {
         <p className="mb-1 font-medium text-foreground">À savoir</p>
         <ul className="list-disc space-y-1 pl-4">
           <li>Les informations que Claude consulte (résultats de recherche, fiches, notes du CRM) sont intégrées à votre conversation avec Claude : elles sont donc traitées par Anthropic selon les conditions de votre compte Claude.</li>
-          <li>L&apos;accès se retire à tout moment depuis les paramètres de Claude (Connecteurs → VIGIE → Retirer). Avec un compte, changer votre mot de passe ou déconnecter vos autres appareils le retire aussi.</li>
+          <li>L&apos;accès se retire à tout moment depuis les paramètres de Claude (Connecteurs → Conforva → Retirer). Avec un compte, changer votre mot de passe ou déconnecter vos autres appareils le retire aussi.</li>
           <li>Le score de probabilité de vente est une estimation, pas une certitude. Vérifiez les informations avant toute démarche.</li>
         </ul>
       </section>

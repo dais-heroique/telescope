@@ -151,9 +151,9 @@ export function AuthorizeForm({ params, compte, site }: { params: Record<string,
   if (!site) return <AuthCard title="Lien incomplet" intro="Relancez la connexion depuis Claude.">{null}</AuthCard>;
   return (
     <AuthCard
-      title="Connecter Claude à VIGIE"
+      title="Connecter Claude à Conforva"
       intro={<>Claude pourra consulter la carte, les fiches et les études, et lire ou compléter votre CRM quand vous le lui demandez. Accès donné par <strong className="text-foreground">{compte}</strong>, avec retour vers <strong className="text-foreground">{site}</strong>.</>}
-      footer={<p>Vous n&apos;avez rien demandé ? <Link href="/carte">Refuser et revenir à VIGIE</Link></p>}
+      footer={<p>Vous n&apos;avez rien demandé ? <Link href="/carte">Refuser et revenir à Conforva</Link></p>}
     >
       <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const r = await submit("/api/oauth/authorize", params); if (r.ok && r.redirectTo) window.location.href = r.redirectTo; }}>
         <FormError>{error}</FormError>

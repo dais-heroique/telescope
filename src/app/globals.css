@@ -3,7 +3,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Identité VIGIE : encre marine + feu de vigie (ambre). */
+/* Identité Conforva : encre marine + violet. */
 :root {
   --background: #f6f7f9;
   --foreground: #0d1626;

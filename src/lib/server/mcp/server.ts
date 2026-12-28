@@ -9,7 +9,7 @@ import { TOOLS, type Ctx } from "./tools";
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_TEXT = 60_000;
 
-const INSTRUCTIONS = `VIGIE est un outil de prospection immobilière en France fondé sur des données publiques (cadastre, DVF, DPE, PLU, permis…).
+const INSTRUCTIONS = `Conforva est un outil de prospection immobilière en France fondé sur des données publiques (cadastre, DVF, DPE, PLU, permis…).
 Démarche conseillée : 1) couverture_donnees si besoin de contexte ; 2) chercher_adresse pour situer une commune ou une adresse ; 3) rechercher_parcelles sur une zone avec des filtres ; 4) fiche_parcelle pour creuser une parcelle ; 5) etude_de_zone pour le marché local.
 Le score (0-100) est une estimation de probabilité de vente expliquée par des facteurs : présentez-le comme une piste, pas une certitude.
 Les outils crm_creer_lead, crm_ajouter_note et crm_creer_tache modifient le CRM : ne les utilisez que si l'utilisateur le demande explicitement.
@@ -66,7 +66,7 @@ export async function handleMessage(raw: unknown, ctx: Ctx): Promise<Reply | nul
       return ok(id, {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "vigie", title: "VIGIE — prospection immobilière", version: "1.0.0" },
+        serverInfo: { name: "conforva", title: "Conforva — prospection immobilière", version: "1.0.0" },
         instructions: INSTRUCTIONS,
       });
     }

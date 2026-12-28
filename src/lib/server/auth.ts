@@ -10,7 +10,7 @@ import { sessionAccount } from "./accounts";
  *  - le code d'accès (variable ACCESS_CODE, jamais écrite dans le dépôt) : espace commun ACCESS_USER.
  * La session est un cookie signé (JWT, 60 jours). Pour un compte, elle porte une version : changer de mot de passe l'annule partout.
  */
-export const SESSION_COOKIE = "vigie_session";
+export const SESSION_COOKIE = "conforva_session";
 export const ACCESS_USER = "acces@vigie";
 const SESSION_DAYS = 60;
 
@@ -49,7 +49,7 @@ export async function signSession(sub: string, version?: number): Promise<string
 /** Jeton (session du site ou connecteur Claude) → utilisateur, si le compte existe toujours et que la session n'a pas été annulée. */
 export async function resolveUser(sub: unknown, version: unknown): Promise<User | null> {
   if (typeof sub !== "string") return null;
-  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès VIGIE", isAdmin: true };
+  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès Conforva", isAdmin: true };
   const a = await sessionAccount(sub, version);
   return a && a.session_version === version ? { id: a.id, email: a.email, name: a.name, isAdmin: false } : null;
 }

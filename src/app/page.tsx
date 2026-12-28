@@ -10,14 +10,14 @@ import { titre } from "./fonts";
 import carte from "../../public/accueil/carte.webp";
 
 export const metadata: Metadata = {
-  title: { absolute: "VIGIE : trouver le bien avant l'annonce" },
+  title: { absolute: "Conforva : trouver le bien avant l'annonce" },
   description: "Cherchez sur une carte de toute la France les maisons, immeubles et terrains qui correspondent à vos critères : surface, énergie, ventes passées, urbanisme, société propriétaire.",
   alternates: { canonical: "/" },
-  openGraph: { title: "VIGIE : trouver le bien avant l'annonce", description: "Les données immobilières publiques de toute la France sur une seule carte.", type: "website", locale: "fr_FR", images: ["/accueil/partage.jpg"] },
+  openGraph: { title: "Conforva : trouver le bien avant l'annonce", description: "Les données immobilières publiques de toute la France sur une seule carte.", type: "website", locale: "fr_FR", images: ["/accueil/partage.jpg"] },
 };
 
 const FICHE = [
-  ["À qui appartient-elle ?", "Le nom de la société ou de l'organisme propriétaire, à part des entreprises qui occupent les lieux. Pour un particulier, le nom n'est pas public et VIGIE ne l'affiche pas."],
+  ["À qui appartient-elle ?", "Le nom de la société ou de l'organisme propriétaire, à part des entreprises qui occupent les lieux. Pour un particulier, le nom n'est pas public et Conforva ne l'affiche pas."],
   ["À quel prix ça se vend ici ?", "Les ventes enregistrées sur la parcelle et autour d'elle depuis cinq ans, avec le prix au m²."],
   ["Que peut-on y construire ?", "La zone du plan d'urbanisme, les permis accordés à proximité et la surface encore libre."],
   ["Dans quel état est le bâtiment ?", "L'année de construction, le nombre de logements et l'étiquette énergie."],
@@ -49,7 +49,7 @@ export default async function Accueil() {
           <div>
             <h1 className="titre text-5xl font-extrabold leading-[0.98] sm:text-6xl lg:text-7xl">Trouvez le bien avant l&apos;annonce.</h1>
             <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-muted-foreground">
-              VIGIE réunit sur une carte ce que l&apos;État publie sur chaque parcelle de France. Vous dites ce que vous cherchez, elle vous montre où c&apos;est.
+              Conforva réunit sur une carte ce que l&apos;État publie sur chaque parcelle de France. Vous dites ce que vous cherchez, la carte vous montre où c&apos;est.
             </p>
             <div className="mt-8">{cta}</div>
           </div>
@@ -81,7 +81,7 @@ export default async function Accueil() {
             ))}
           </div>
           <figure className="mt-10">
-            <Image src={carte} alt="La carte VIGIE sur Marseille : prix au m² par secteur, avec les filtres à gauche." sizes="(min-width: 1152px) 1112px, 100vw" className="w-full rounded-lg border shadow-sm" />
+            <Image src={carte} alt="La carte Conforva sur Marseille : prix au m² par secteur, avec les filtres à gauche." sizes="(min-width: 1152px) 1112px, 100vw" className="w-full rounded-lg border shadow-sm" />
             <figcaption className="mt-2 text-sm text-muted-foreground">Les prix au m² à Marseille, secteur par secteur. Outre-mer compris, tous les départements sont couverts.</figcaption>
           </figure>
         </section>

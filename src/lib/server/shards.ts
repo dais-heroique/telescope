@@ -30,7 +30,7 @@ export class ScopeTooWide extends Error {
 }
 
 export const MAX_SHARDS = 8; // SQLite attache au plus 10 bases à une même connexion
-const CACHE_DIR = path.join(os.tmpdir(), "vigie-shards");
+const CACHE_DIR = path.join(os.tmpdir(), "conforva-shards");
 const MANIFEST_TTL = 10 * 60_000;
 const DEP_MARGIN = 0.25; // les emprises départementales sont dérivées des centres de communes
 

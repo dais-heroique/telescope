@@ -72,7 +72,7 @@ const HEX_COUNT: ExpressionSpecification = ["step", ["get", "n"], "#cfc4ff", 3, 
 /** Limites de zones : discrètes de loin (sinon elles couvrent la carte), nettes de près. */
 const PLU_LINE = (k: number): ExpressionSpecification => ["interpolate", ["linear"], ["zoom"], DATA_ZOOM, 0.15 * k, 12, 0.4 * k, 14, 0.95 * k];
 
-export function addVigieLayers(map: MlMap, filters: string) {
+export function addConforvaLayers(map: MlMap, filters: string) {
   // ── Sources PostGIS (tuiles MVT) ──
   for (const s of SOURCES) {
     const remote = REMOTE_SRC.includes(s);
@@ -211,7 +211,7 @@ export function addVigieLayers(map: MlMap, filters: string) {
 }
 
 /** Recharge les tuiles des sources filtrées quand les filtres changent. */
-export function setVigieTiles(map: MlMap, filters: string) {
+export function setConforvaTiles(map: MlMap, filters: string) {
   for (const s of FILTERED) {
     const src = map.getSource(`v-${s}`) as VectorTileSource | undefined;
     src?.setTiles([tileUrl(s, filters)]);
@@ -243,7 +243,7 @@ function applyResultOpacity(map: MlMap, k: number) {
   if (map.getLayer("plu-line")) map.setPaintProperty("plu-line", "line-opacity", PLU_LINE(k));
 }
 
-export function syncVigieLayers(map: MlMap, st: MapUiState) {
+export function syncConforvaLayers(map: MlMap, st: MapUiState) {
   const vis = (id: string, on: boolean) => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   const on = (id: string) => Boolean(st.layers[id]);
 

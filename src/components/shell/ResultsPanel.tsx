@@ -44,7 +44,7 @@ function ExportDialog({ body, onClose }: { body: Record<string, unknown>; onClos
     const blob = await r.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `vigie-export.${format}`;
+    a.download = `conforva-export.${format}`;
     a.click();
     URL.revokeObjectURL(a.href);
     setBusy(null);

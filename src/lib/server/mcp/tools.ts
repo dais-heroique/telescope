@@ -91,13 +91,13 @@ const BAN_URL = "https://data.geopf.fr/geocodage/search";
 export const TOOLS: Tool[] = [
   {
     name: "couverture_donnees",
-    title: "Données disponibles dans VIGIE",
-    description: "Décrit ce que contient VIGIE (couverture géographique, types de données, couches de la carte, limites). À appeler en premier pour savoir ce qui est possible.",
+    title: "Données disponibles dans Conforva",
+    description: "Décrit ce que contient Conforva (couverture géographique, types de données, couches de la carte, limites). À appeler en premier pour savoir ce qui est possible.",
     schema: z.object({}).strict(),
     readOnly: true,
     run: async () => ({
       description:
-        "VIGIE est un outil de prospection immobilière fondé sur des données publiques (cadastre, DVF, BDNB, DPE, PLU, permis de construire, copropriétés RNIC, personnes morales). Aucune donnée nominative sur des particuliers.",
+        "Conforva est un outil de prospection immobilière fondé sur des données publiques (cadastre, DVF, BDNB, DPE, PLU, permis de construire, copropriétés RNIC, personnes morales). Aucune donnée nominative sur des particuliers.",
       couverture: `France métropolitaine (${Object.keys(departements).filter((d) => d.length === 2 || d === "2A" || d === "2B").length} départements) et DOM. Parcelles bâties, notées ou détectées ; les terrains sans bâtiment sont affichés via le cadastre IGN.`,
       limites: [
         "Pas de score ni de détection dans les DOM (la base BDNB n'existe pas pour ces départements).",

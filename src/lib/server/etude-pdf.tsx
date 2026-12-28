@@ -39,7 +39,7 @@ function Bars({ rows }: { rows: { label: string; v: number; text: string }[] }) 
 export async function renderEtudePdf(e: Etude, s: AgencySettings): Promise<Buffer> {
   const maxPrice = (k: "maison" | "appartement") => e.transactions.byYear.map((y) => ({ label: String(y.year), v: y[k].median ?? 0, text: y[k].median ? `${n(y[k].median)} €/m² (${y[k].n})` : "—" }));
   return renderToBuffer(
-    <Document title={`Étude de zone — ${e.label}`} author={s.agence || "VIGIE"}>
+    <Document title={`Étude de zone — ${e.label}`} author={s.agence || "Conforva"}>
       <Page size="A4" style={st.page}>
         <Text style={st.h1}>Étude de marché — {e.label}</Text>
         <Text style={st.sub}>{s.agence ? `${s.agence} · ` : ""}édité le {new Date(e.generatedAt).toLocaleDateString("fr-FR")}</Text>

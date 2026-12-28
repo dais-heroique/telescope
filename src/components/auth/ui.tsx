@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 export function AuthCard({ title, intro, children, footer }: { title: string; intro?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-5 py-10">
-      <Link href="/" aria-label="Accueil VIGIE" className="mb-8 self-start"><Logo /></Link>
+      <Link href="/" aria-label="Accueil Conforva" className="mb-8 self-start"><Logo /></Link>
       <h1 className="titre text-3xl font-bold">{title}</h1>
       {intro && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{intro}</p>}
       <div className="mt-6">{children}</div>

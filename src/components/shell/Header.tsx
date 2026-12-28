@@ -16,7 +16,7 @@ export function Header() {
       <Button variant="ghost" size="icon" aria-label="Afficher/masquer le panneau" title="Afficher/masquer le panneau" onClick={toggleLeft}>
         <PanelLeft />
       </Button>
-      <Link href="/carte" aria-label="Carte VIGIE">
+      <Link href="/carte" aria-label="Carte Conforva" className="flex shrink-0">
         <Logo />
       </Link>
       <nav className="ml-2 flex items-center gap-1 overflow-x-auto" aria-label="Modules métiers">

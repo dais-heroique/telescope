@@ -242,7 +242,7 @@ export function FiltersPanel() {
         </Section>
 
         <Section title="Potentiel" keys={["scoreMin", "flags"]} filters={filters}>
-          <Field label="Probabilité de vente" hint="Estimation VIGIE, à prendre comme une indication.">
+          <Field label="Probabilité de vente" hint="Estimation Conforva, à prendre comme une indication.">
             <div className="flex flex-wrap gap-1">{SCORES.map(([l, v]) => <Pill key={v} on={filters.scoreMin === v} onClick={() => set("scoreMin", filters.scoreMin === v ? undefined : v)}>{l}</Pill>)}</div>
           </Field>
           <Field label="Opportunités repérées">

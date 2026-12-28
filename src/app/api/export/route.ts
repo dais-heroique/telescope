@@ -32,13 +32,13 @@ export async function POST(req: NextRequest) {
     const res = await searchParcels<Record<string, unknown>>({ ...search, limit: 500, offset: 0 }, { columns: sql, rawLimit: MAX_ROWS });
     if (res.tooWide) return NextResponse.json({ error: "zone trop large : zoomez ou dessinez une zone" }, { status: 400 });
     const fmt = (c: { key: string }, v: unknown) => (BOOL_KEYS.has(c.key) ? (v ? "oui" : "non") : v);
-    const name = `vigie-export-${new Date().toISOString().slice(0, 10)}`;
+    const name = `conforva-export-${new Date().toISOString().slice(0, 10)}`;
     if (format === "csv") {
       const lines = [cols.map((c) => csvCell(c.label)).join(";"), ...res.rows.map((r) => cols.map((c) => csvCell(fmt(c, r[c.key]))).join(";"))];
       return new Response("﻿" + lines.join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}.csv"`, "X-Rows": String(res.rows.length) } });
     }
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet("VIGIE");
+    const ws = wb.addWorksheet("Conforva");
     ws.columns = cols.map((c) => ({ header: c.label, key: c.key, width: Math.max(12, Math.min(40, c.label.length + 2)) }));
     ws.getRow(1).font = { bold: true };
     ws.views = [{ state: "frozen", ySplit: 1 }];

@@ -25,7 +25,7 @@ export const ATTRIBUTION =
 export function baseStyle(): StyleSpecification {
   return {
     version: 8,
-    name: "vigie",
+    name: "conforva",
     glyphs: "https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/{fontstack}/{range}.pbf",
     sources: {
       ign: { type: "vector", tiles: ["https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"], maxzoom: 18, attribution: ATTRIBUTION },

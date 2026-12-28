@@ -3,8 +3,8 @@ import { scopedClient } from "./shards";
 import { createClient, type Client, type InValue } from "@libsql/client";
 
 declare global {
-  var __vigieApp: Client | undefined;
-  var __vigieSchema: Promise<void> | undefined;
+  var __conforvaApp: Client | undefined;
+  var __conforvaSchema: Promise<void> | undefined;
 }
 
 /**
@@ -14,11 +14,11 @@ declare global {
  *    (shards.ts) → aucune écriture ni lecture Turso, aucun quota. En local sans DATA_SHARDS_DIR : la base complète .data/vigie.db.
  */
 export function db(): Client {
-  globalThis.__vigieApp ??= createClient({
+  globalThis.__conforvaApp ??= createClient({
     url: normalizeLibsqlUrl(process.env.TURSO_DATABASE_URL),
     authToken: process.env.TURSO_AUTH_TOKEN || undefined,
   });
-  return globalThis.__vigieApp;
+  return globalThis.__conforvaApp;
 }
 
 /**
@@ -152,7 +152,7 @@ const LEGACY_OWNER = "acces@vigie";
 const COPIED = "schema:comptes";
 
 export function ensureSchema(): Promise<void> {
-  globalThis.__vigieSchema ??= (async () => {
+  globalThis.__conforvaSchema ??= (async () => {
     // Lecture seule d'abord : si tout existe déjà, aucune écriture n'est tentée
     // (une base dont les écritures sont bloquées doit rester consultable).
     const have = await db().execute("select name from sqlite_master where type='table'");
@@ -172,10 +172,10 @@ export function ensureSchema(): Promise<void> {
       "write",
     );
   })().catch((e) => {
-    globalThis.__vigieSchema = undefined;
+    globalThis.__conforvaSchema = undefined;
     throw e;
   });
-  return globalThis.__vigieSchema;
+  return globalThis.__conforvaSchema;
 }
 
 /** Une source de données importée est-elle présente dans la base ? */

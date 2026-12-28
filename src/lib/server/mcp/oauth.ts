@@ -5,10 +5,10 @@ import { resolveUser, signJwt, verifyJwt, type User } from "../auth";
 /**
  * OAuth 2.1 sans état pour le connecteur Claude (MCP) : tout est dans des jetons signés (AUTH_SECRET), annulés avec les sessions du compte.
  *  - le client (Claude) s'enregistre dynamiquement : son client_id est un jeton signé contenant ses adresses de retour ;
- *  - la personne, connectée à VIGIE, autorise Claude → code d'autorisation signé (5 min, PKCE S256) lié à son compte ;
+ *  - la personne, connectée à Conforva, autorise Claude → code d'autorisation signé (5 min, PKCE S256) lié à son compte ;
  *  - échange code → jeton d'accès (7 jours) + jeton de renouvellement (180 jours).
  */
-const SCOPE = "vigie";
+const SCOPE = "conforva";
 const ACCESS_TTL_S = 7 * 24 * 3600;
 
 export function originOf(req: NextRequest): string {
@@ -126,5 +126,5 @@ export const resourceMetadata = (origin: string) => ({
   authorization_servers: [origin],
   bearer_methods_supported: ["header"],
   scopes_supported: [SCOPE],
-  resource_name: "VIGIE",
+  resource_name: "Conforva",
 });
