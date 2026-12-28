@@ -93,6 +93,7 @@ export async function payer(a: Account, plan: Plan, site: string): Promise<strin
   const ouvrir = (customer: string) =>
     stripe<{ url: string }>("POST", "checkout/sessions", {
       mode: "subscription", customer, client_reference_id: a.id, locale: "fr",
+      adaptive_pricing: { enabled: false }, // toujours en euros, comme sur le site
       line_items: [{ price: t.prix[plan].id, quantity: 1 }],
       subscription_data: { trial_period_days: essai, metadata: { account_id: a.id, offre: offre(plan).nom } },
       success_url: `${site}/abonnement?retour=paiement`, cancel_url: `${site}/abonnement?offre=${plan}`,
