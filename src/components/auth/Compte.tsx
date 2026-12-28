@@ -22,14 +22,14 @@ async function logout() {
   window.location.href = "/login";
 }
 
-interface Abo { plan: Plan; fin: number | null; arret: boolean; impaye: boolean }
+interface Abo { plan: Plan; fin: number | null; arret: boolean; essai: boolean; impaye: boolean }
 
 function Abonnement({ abo }: { abo: Abo | null }) {
   if (!abo) return <Bloc title="Abonnement" intro="Aucune offre active."><Button asChild><Link href="/abonnement">Choisir une offre</Link></Button></Bloc>;
   const o = offre(abo.plan);
   const jour = abo.fin ? new Date(abo.fin * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : null;
   return (
-    <Bloc title="Abonnement" intro={`${o.nom}, ${o.prix} € par mois.${jour ? (abo.arret ? ` S'arrête le ${jour}.` : ` Prochain paiement le ${jour}.`) : ""}`}>
+    <Bloc title="Abonnement" intro={`${o.nom}, ${o.prix} € par mois.${jour ? (abo.arret ? ` S'arrête le ${jour}.` : abo.essai ? ` Essai gratuit : premier paiement le ${jour}.` : ` Prochain paiement le ${jour}.`) : ""}`}>
       {abo.impaye && <FormError>Le dernier paiement a été refusé. Vérifiez votre carte pour garder l&apos;accès.</FormError>}
       <div className="flex flex-wrap items-start gap-2">
         <BoutonStripe variant="outline">Carte, factures, résiliation</BoutonStripe>

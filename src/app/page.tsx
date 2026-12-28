@@ -6,6 +6,7 @@ import { Plan } from "@/components/accueil/Plan";
 import { Tarifs } from "@/components/offres/Tarifs";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
+import { ESSAI_JOURS } from "@/config/offres";
 import { getUser } from "@/lib/server/auth";
 import { titre } from "./fonts";
 import carte from "../../public/accueil/carte.webp";
@@ -36,7 +37,7 @@ export default async function Accueil() {
   const cta = (variant: "default" | "vif") => connecte ? (
     <Button asChild variant={variant} size="lg"><Link href="/carte">Ouvrir la carte</Link></Button>
   ) : (
-    <Button asChild variant={variant} size="lg"><Link href="/inscription">Créer un compte</Link></Button>
+    <Button asChild variant={variant} size="lg"><Link href="/inscription">Essayer {ESSAI_JOURS} jours gratuitement</Link></Button>
   );
   return (
     <div className={titre.variable}>
@@ -92,11 +93,12 @@ export default async function Accueil() {
 
         <section id="tarifs" className="scroll-mt-4 border-t bg-card">
           <div className="mx-auto max-w-6xl px-5 py-16 lg:py-20">
-            <h2 className="titre text-4xl font-bold leading-[1.08] lg:text-5xl lg:leading-[1.05]">Deux offres, sans engagement.</h2>
+            <h2 className="titre text-4xl font-bold leading-[1.08] lg:text-5xl lg:leading-[1.05]">{ESSAI_JOURS} jours gratuits, puis sans engagement.</h2>
+            <p className="mt-4 max-w-[60ch] leading-relaxed text-muted-foreground">Choisissez une offre et essayez-la en entier. Si vous arrêtez avant la fin des {ESSAI_JOURS} jours, vous ne payez rien.</p>
             <div className="mt-8">
               <Tarifs action={(o) => (
-                <Button asChild size="lg" className="w-full" variant={o.id === "pro" ? "vif" : "default"}>
-                  <Link href={connecte ? `/abonnement?offre=${o.id}` : `/inscription?next=${encodeURIComponent(`/abonnement?offre=${o.id}`)}`}>Choisir {o.nom}</Link>
+                <Button asChild size="lg" className="w-full" variant={o.id === "pro" ? "vif" : "outline"}>
+                  <Link href={connecte ? `/abonnement?offre=${o.id}` : `/inscription?next=${encodeURIComponent(`/abonnement?offre=${o.id}`)}`}>{connecte ? `Choisir ${o.nom}` : `Essayer ${o.nom}`}</Link>
                 </Button>
               )} />
             </div>

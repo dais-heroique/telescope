@@ -5,20 +5,28 @@ import { createServer } from "node:http";
  * `node e2e/faux-stripe.mjs 4242` le lance seul ; les tests unitaires l'importent.
  */
 export function fauxStripe(port = 0) {
-  const etat = { clients: new Map(), abos: new Map(), pages: new Map(), appels: [], panne: false, n: 0, catalogue: [] };
-  const PRIX = { price_starter: [2900, "Starter"], price_growth: [7900, "Growth"], price_pro: [29900, "Pro"], price_autre: [29900, "Autre site"], price_conforva: [29900, "Conforva Pro"] };
-  const prix = (id) => ({ id, active: true, currency: "eur", unit_amount: PRIX[id][0], livemode: false, recurring: { interval: "month", interval_count: 1 }, product: { id: `prod_${id}`, name: PRIX[id][1] } });
-  const abo = (customer, price) => {
+  const etat = { clients: new Map(), abos: new Map(), pages: new Map(), appels: [], panne: false, n: 0, tarifs: new Map() };
+  const prix = (id) => etat.tarifs.get(id);
+  const abo = (customer, price, essai) => {
     const id = `sub_${++etat.n}`;
-    etat.abos.set(id, { id, customer, status: "active", cancel_at_period_end: false, current_period_end: 1900000000, items: { data: [{ id: `si_${etat.n}`, price: prix(price) }] } });
+    etat.abos.set(id, { id, customer, status: essai ? "trialing" : "active", cancel_at_period_end: false, current_period_end: 1900000000, items: { data: [{ id: `si_${etat.n}`, price: prix(price) }] } });
   };
   const absent = [404, { error: { code: "resource_missing", message: "absent" } }];
 
   function api(method, path, q) {
     if (etat.panne) return [500, { error: { message: "panne" } }];
     const [a, id, act] = path.split("/");
-    if (path === "prices") return [200, { data: etat.catalogue.map(prix) }];
-    if (a === "prices") return PRIX[id] ? [200, prix(id)] : absent;
+    if (path === "prices" && method === "GET") {
+      const cles = [...q].filter(([k]) => k.startsWith("lookup_keys")).map(([, v]) => v);
+      return [200, { data: [...etat.tarifs.values()].filter((p) => cles.includes(p.lookup_key)) }];
+    }
+    if (path === "prices") {
+      const cle = q.get("lookup_key");
+      if ([...etat.tarifs.values()].some((p) => p.lookup_key === cle)) return [400, { error: { message: "clé déjà prise" } }];
+      const p = { id: `price_${q.get("metadata[offre]")}`, livemode: false, lookup_key: cle, unit_amount: Number(q.get("unit_amount")), currency: q.get("currency"), metadata: { offre: q.get("metadata[offre]") }, product: { id: `prod_${cle}`, name: q.get("product_data[name]") } };
+      etat.tarifs.set(p.id, p);
+      return [200, p];
+    }
     if (a === "customers") {
       const c = { id: `cus_${++etat.n}`, email: q.get("email") };
       etat.clients.set(c.id, c);
@@ -37,7 +45,7 @@ export function fauxStripe(port = 0) {
     if (path === "checkout/sessions") {
       if (!etat.clients.has(q.get("customer"))) return absent;
       const pid = `cs_${++etat.n}`;
-      etat.pages.set(pid, { type: "paiement", status: "open", customer: q.get("customer"), prix: q.get("line_items[0][price]"), retour: q.get("success_url") });
+      etat.pages.set(pid, { type: "paiement", status: "open", customer: q.get("customer"), prix: q.get("line_items[0][price]"), essai: q.get("subscription_data[trial_period_days]"), retour: q.get("success_url") });
       return [200, { id: pid, url: `${base()}/page/${pid}` }];
     }
     return absent;
@@ -47,7 +55,7 @@ export function fauxStripe(port = 0) {
   const valider = (pid) => {
     const p = etat.pages.get(pid);
     if (p.status !== "open") return null;
-    if (p.type === "paiement") abo(p.customer, p.prix);
+    if (p.type === "paiement") abo(p.customer, p.prix, p.essai);
     else if (p.sub) etat.abos.get(p.sub).items.data[0].price = prix(p.prix);
     p.status = "complete";
     return p.retour;
@@ -64,7 +72,7 @@ export function fauxStripe(port = 0) {
         return res.writeHead(retour ? 303 : 410, retour ? { Location: retour } : {}).end();
       }
       const p = etat.pages.get(pid);
-      return res.writeHead(200, { "Content-Type": "text/html" }).end(`<h1>Faux Stripe</h1><p>${p.prix ?? "gestion"}</p><form method="post"><button>Valider</button></form>`);
+      return res.writeHead(200, { "Content-Type": "text/html" }).end(`<h1>Faux Stripe</h1><p>${p.prix ?? "gestion"}</p><p>essai ${p.essai ?? "aucun"}</p><form method="post"><button>Valider</button></form>`);
     }
     const q = new URLSearchParams(body || u.search);
     const path = u.pathname.replace("/v1/", "");

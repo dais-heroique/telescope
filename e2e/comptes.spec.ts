@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 
 // Serveur lancé avec AUTH_SECRET, sans BREVO_API_KEY (compte ouvert sans confirmation par e-mail), et avec le faux Stripe :
 //   node e2e/faux-stripe.mjs 4242
-//   STRIPE_API_URL=http://localhost:4242 STRIPE_SECRET_KEY=sk_test_x STRIPE_PRICE_GROWTH=price_growth STRIPE_PRICE_PRO=price_pro
+//   STRIPE_API_URL=http://localhost:4242 STRIPE_SECRET_KEY=sk_test_x
 test("accueil → inscription → paiement → changement d'offre → mot de passe → suppression du compte", async ({ page }) => {
   const email = process.env.E2E_EMAIL ?? `essai-${Date.now()}@exemple.fr`;
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("avant l'annonce");
   await page.getByText("Terrains sans bâtiment").click();
   await expect(page.getByText("59 parcelles sur 485")).toBeVisible();
-  await page.getByRole("link", { name: "Créer un compte" }).first().click();
+  await page.getByRole("link", { name: "Essayer 7 jours gratuitement" }).first().click();
 
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill("court");
@@ -27,12 +27,20 @@ test("accueil → inscription → paiement → changement d'offre → mot de pas
   expect(await statut("GET", "/api/tiles/parcelles/16/33900/23500.pbf")).toBe(402);
   expect(await statut("POST", "/api/search")).toBe(402);
 
-  await page.getByRole("button", { name: "Choisir Essentiel" }).click();
-  await expect(page.getByText("price_growth")).toBeVisible();
+  await page.getByRole("button", { name: "Essayer Essentiel 7 jours" }).click();
+  await expect(page.getByText("essai 7")).toBeVisible();
+  await expect(page.getByText("price_essentiel")).toBeVisible();
   await page.getByRole("button", { name: "Valider" }).click();
-  await expect(page.getByRole("heading", { name: "C'est payé, bienvenue" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Votre essai gratuit commence" })).toBeVisible();
   expect(await statut("GET", "/api/crm/leads")).toBe(200);
-  for (const u of ["/api/export", "/api/etudes", "/api/promoteurs", "/api/oauth/authorize"]) expect(await statut("POST", u), u).toBe(402);
+  for (const u of ["/api/export", "/api/etudes", "/api/courriers/generate", "/api/promoteurs", "/api/oauth/authorize"]) expect(await statut("POST", u), u).toBe(402);
+  await page.goto("/courriers");
+  await page.getByRole("link", { name: "Passer à Avancé" }).click();
+  await page.getByRole("button", { name: "Passer à Avancé" }).click();
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByRole("heading", { name: "Vous avez l'offre Avancé" })).toBeVisible();
+  for (const u of ["/api/export", "/api/etudes", "/api/courriers/generate"]) expect(await statut("POST", u), u).toBe(400); // ouvert, demande vide refusée
+  for (const u of ["/api/promoteurs", "/api/oauth/authorize"]) expect(await statut("POST", u), u).toBe(402);
   await page.goto("/claude");
   await page.getByRole("link", { name: "Passer à Pro" }).click();
   await page.getByRole("button", { name: "Passer à Pro" }).click();
@@ -43,11 +51,11 @@ test("accueil → inscription → paiement → changement d'offre → mot de pas
   const lien = new URL((await page.getByRole("link", { name: "Connecter Claude" }).getAttribute("href"))!);
   expect(lien.origin + lien.pathname).toBe("https://claude.ai/customize/connectors");
   expect(lien.searchParams.get("connectorUrl")).toMatch(/\/api\/mcp$/);
-  expect(await statut("POST", "/api/etudes")).toBe(400); // accès ouvert, demande vide refusée
+  expect(await statut("POST", "/api/promoteurs")).toBe(200);
 
   await page.goto("/compte");
   await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText("Pro, 299 € par mois.")).toBeVisible();
+  await expect(page.getByText(/^Pro, 299 € par mois. Essai gratuit : premier paiement le /)).toBeVisible();
   await page.getByLabel("Mot de passe actuel").fill("trois chats bleus");
   await page.getByLabel("Nouveau mot de passe").fill("quatre chiens gris");
   await page.getByRole("button", { name: "Changer le mot de passe" }).click();

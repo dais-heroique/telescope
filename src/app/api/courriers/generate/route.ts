@@ -22,7 +22,7 @@ const COLS = "f.idu, f.adresse, f.insee, f.section, f.numero, f.contenance, f.lo
 const csvCell = (v: string) => (/[;"\n\r]/.test(v) || /^[=+\-@]/.test(v) ? `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"` : v);
 
 /** Génère les courriers (un par propriétaire, dédoublonnés, liste d'opposition respectée) : PDF, CSV de publipostage ou simple aperçu. */
-export const POST = route({ body }, async ({ user, body }) => {
+export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
   const tpl = await appQueryOne<{ id: string; subject: string | null; body: string }>("select id, subject, body from templates where id = ? and owner = ?", [body.templateId, user.id]);
   if (!tpl) return NextResponse.json({ error: "modèle introuvable" }, { status: 404 });
 

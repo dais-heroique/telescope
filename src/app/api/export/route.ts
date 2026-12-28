@@ -25,7 +25,7 @@ const csvCell = (v: unknown) => {
 
 /** Export illimité (plafonné à 100 000 lignes) de la sélection : zone dessinée ou emprise de la carte + filtres. */
 export async function POST(req: NextRequest) {
-  const refus = await garde("pro");
+  const refus = await garde("avance");
   if (refus) return refus;
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });

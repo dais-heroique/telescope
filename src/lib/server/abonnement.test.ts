@@ -3,20 +3,19 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { couvre } from "@/config/offres";
+import { couvre, PLANS } from "@/config/offres";
 import { fauxStripe } from "../../../e2e/faux-stripe.mjs";
 
 const SITE = "https://conforva.test";
-type Faux = { url: string; etat: { abos: Map<string, { id: string; status: string; customer: string; cancel_at_period_end: boolean }>; clients: Map<string, unknown>; pages: Map<string, { status: string }>; panne: boolean; catalogue: string[] }; page: (url: string) => string | null; fermer: () => void };
+type Faux = { url: string; etat: { abos: Map<string, { id: string; status: string; customer: string; cancel_at_period_end: boolean; items: { data: { price: unknown }[] } }>; clients: Map<string, unknown>; pages: Map<string, { status: string; type: string; essai: string | null }>; panne: boolean; appels: string[]; tarifs: Map<string, { unit_amount: number; product: { name: string }; metadata: { offre: string } }> }; page: (url: string) => string | null; fermer: () => void };
 let F: Faux, S: typeof import("./stripe"), B: typeof import("./abonnement"), A: typeof import("./accounts"), D: typeof import("./db");
 
 beforeAll(async () => {
   F = await fauxStripe();
   Object.assign(process.env, {
     TURSO_DATABASE_URL: `file:${join(mkdtempSync(join(tmpdir(), "conforva-")), "app.db")}`, AUTH_SECRET: "test-secret-test-secret-test-secret",
-    STRIPE_API_URL: F.url, STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x", STRIPE_PRICE_STARTER: "price_starter", STRIPE_PRICE_GROWTH: "price_growth", STRIPE_PRICE_PRO: "price_pro",
+    STRIPE_API_URL: F.url, STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: "whsec_x",
   });
-  vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   [S, B, A, D] = await Promise.all([import("./stripe"), import("./abonnement"), import("./accounts"), import("./db")]);
 });
@@ -26,23 +25,17 @@ const compte = async (n: string) => (await A.createAccount(`${n}@exemple.fr`, nu
 const vieillir = (id: string) => D.run("update subscriptions set checked_at = 0 where account_id = ?", [id]).then(() => B.oublier(id));
 
 describe("offres", () => {
-  it("Pro couvre tout, Essentiel seulement la base, rien sans offre", () => {
-    expect([couvre("pro", "essentiel"), couvre("pro", "pro"), couvre("essentiel", "essentiel"), couvre("essentiel", "pro"), couvre(null, "essentiel")]).toEqual([true, true, true, false, false]);
+  it("chaque offre contient les précédentes, rien sans offre", () => {
+    expect(PLANS.map((p) => PLANS.map((min) => couvre(p, min)))).toEqual([[true, false, false], [true, true, false], [true, true, true]]);
+    expect(couvre(null, "essentiel")).toBe(false);
   });
-  it("reconnaît les tarifs à 79 € et 299 € et ignore le troisième", async () => {
-    const t = await S.tarifs();
-    expect([t.prix.essentiel.id, t.prix.pro.id]).toEqual(["price_growth", "price_pro"]);
-  });
-  it("à défaut de variable, prend le tarif d'un produit Conforva du compte Stripe, jamais celui d'un autre site", async () => {
-    vi.resetModules();
-    process.env.STRIPE_PRICE_PRO = "price_starter";
-    F.etat.catalogue = ["price_autre", "price_conforva"];
-    expect((await (await import("./stripe")).tarifs()).prix.pro.id).toBe("price_conforva");
-    vi.resetModules();
-    F.etat.catalogue = ["price_autre"];
-    await expect((await import("./stripe")).tarifs()).rejects.toThrow("299 €");
-    process.env.STRIPE_PRICE_PRO = "price_pro";
-    F.etat.catalogue = [];
+  it("crée les tarifs manquants dans Stripe une seule fois", async () => {
+    await S.tarifs();
+    expect([...F.etat.tarifs.values()].map((p) => [p.product.name, p.unit_amount])).toEqual([["Conforva Essentiel", 7900], ["Conforva Avancé", 14900], ["Conforva Pro", 29900]]);
+    vi.resetModules(); // autre instance du serveur
+    const t = await (await import("./stripe")).tarifs();
+    expect(t.prix.pro.id).toBe("price_pro");
+    expect(F.etat.appels.filter((x) => x === "POST prices")).toHaveLength(3);
   });
   it("met les paramètres au format de Stripe", () => {
     expect(decodeURIComponent(S.encode({ a: { b: [{ c: 1 }, "x"] }, d: undefined, e: false }).toString())).toBe("a[b][0][c]=1&a[b][1]=x&e=false");
@@ -68,6 +61,9 @@ describe("abonnement", () => {
     [...F.etat.abos.values()][0]!.status = "canceled";
     await vieillir(a.id);
     expect(await B.planDe(a.id)).toBeNull();
+    // un seul essai gratuit par compte
+    await B.payer(a, "pro", SITE);
+    expect([...F.etat.pages.values()].filter((p) => p.type === "paiement").map((p) => p.essai)).toEqual(["7", null]);
   });
 
   it("ferme la page de paiement précédente quand on en ouvre une autre", async () => {
@@ -88,6 +84,14 @@ describe("abonnement", () => {
     F.etat.panne = false;
   });
 
+  it("garde l'accès des abonnés quand le prix de vente change", async () => {
+    const a = await compte("g");
+    F.page(await B.payer(a, "avance", SITE));
+    [...F.etat.abos.values()].at(-1)!.items.data[0]!.price = { id: "price_ancien", metadata: { offre: "avance" } };
+    await B.synchroniser(a.id);
+    expect(await B.planDe(a.id)).toBe("avance");
+  });
+
   it("arrête les prélèvements quand le compte est supprimé, et sépare les comptes", async () => {
     const [a, b] = [await compte("d"), await compte("e")];
     F.page(await B.payer(a, "pro", SITE));
@@ -98,7 +102,7 @@ describe("abonnement", () => {
     B.oublier(a.id);
     expect(await B.planDe(a.id)).toBeNull();
     expect(await B.planDe(b.id)).toBe("essentiel");
-    expect([...F.etat.abos.values()].slice(-2).map((s) => s.status)).toEqual(["canceled", "active"]);
+    expect([...F.etat.abos.values()].slice(-2).map((s) => s.status)).toEqual(["canceled", "trialing"]);
   });
 
   it("recrée le client s'il a été supprimé chez Stripe", async () => {

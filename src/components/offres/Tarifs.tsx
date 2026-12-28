@@ -1,14 +1,14 @@
 import { Check } from "lucide-react";
 import { OFFRES, type Offre } from "@/config/offres";
 
-/** Les deux offres côte à côte ; `action` rend le bouton de chacune. */
+/** Les offres côte à côte ; `action` rend le bouton de chacune. */
 export function Tarifs({ action, titre: T = "h3" }: { action: (o: Offre) => React.ReactNode; titre?: "h2" | "h3" }) {
   return (
-    <div className="grid gap-5 md:grid-cols-2">
+    <div className="grid gap-5 lg:grid-cols-3">
       {OFFRES.map((o) => {
         const pro = o.id === "pro";
         return (
-          <section key={o.id} className={`flex flex-col rounded-xl p-6 sm:p-7 ${pro ? "bg-[#0f3d2e] text-white dark:ring-1 dark:ring-vif/40" : "border bg-card"}`}>
+          <section key={o.id} className={`flex flex-col rounded-xl p-6 ${pro ? "bg-[#0f3d2e] text-white dark:ring-1 dark:ring-vif/40" : "border bg-card"}`}>
             <T className="titre text-2xl font-bold">{o.nom}</T>
             <p className="mt-3 flex items-baseline gap-1.5">
               <span className="titre text-5xl font-extrabold tabular-nums">{o.prix} €</span>

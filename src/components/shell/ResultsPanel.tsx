@@ -6,6 +6,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import Link from "next/link";
 import { BarChart3, Download, Loader2, Mail, Merge } from "lucide-react";
 import { useOffre } from "@/components/offres/contexte";
+import { ReserveDialog, type Reservee } from "@/components/offres/ReserveDialog";
+import { couvre, type Plan } from "@/config/offres";
 import { Button } from "@/components/ui/button";
 import { DpeChip } from "@/components/parcelle/ParcelDetail";
 import { ClustersDialog } from "@/components/promoteurs/ClustersDialog";
@@ -121,8 +123,10 @@ export function ResultsPanel() {
   const { sort, setSort, select, fly, module, viewport, filters } = useUi();
   const count = useMatchCount();
   const [clusters, setClusters] = useState(false);
-  const pro = useOffre() === "pro";
-  const [reserve, setReserve] = useState<string | null>(null);
+  const plan = useOffre();
+  /** Lance l'action si l'offre le permet, sinon propose l'offre qui la contient. */
+  const avec = (min: Plan, quoi: string, action: () => void) => () => (couvre(plan, min) ? action() : setReserve({ quoi, min }));
+  const [reserve, setReserve] = useState<Reservee | null>(null);
   const [exporting, setExporting] = useState(false);
   const [mailing, setMailing] = useState(false);
   const saveSector = useCrmMutation((b: Record<string, unknown>) => crm.addSector(b));
@@ -146,12 +150,12 @@ export function ResultsPanel() {
           {q.data?.tooWide ? "Zone trop large : rapprochez-vous un peu" : <><strong>{q.data?.total ?? 0}</strong>{q.data?.truncated ? "+" : ""} bien(s){zone ? " dans la zone" : " dans la vue"}</>}
         </p>
         <div className="flex gap-1">
-          <Button size="sm" variant="outline" onClick={() => setMailing(true)} disabled={!q.data?.total} title="Courriers aux propriétaires (500 max)"><Mail /> Courriers</Button>
-          <Button size="sm" variant="outline" onClick={() => (pro ? setExporting(true) : setReserve("L'export Excel et CSV"))} disabled={!q.data?.total}><Download /> Exporter</Button>
+          <Button size="sm" variant="outline" onClick={avec("avance", "Courriers aux propriétaires", () => setMailing(true))} disabled={!q.data?.total} title="Courriers aux propriétaires (500 max)"><Mail /> Courriers</Button>
+          <Button size="sm" variant="outline" onClick={avec("avance", "Export Excel et CSV", () => setExporting(true))} disabled={!q.data?.total}><Download /> Exporter</Button>
         </div>
       </div>
       {module === "promoteurs" && (
-        <Button size="sm" variant="outline" onClick={() => (pro ? setClusters(true) : setReserve("Le regroupement de parcelles voisines"))} disabled={!q.data?.total}><Merge /> Parcelles contiguës</Button>
+        <Button size="sm" variant="outline" onClick={avec("pro", "Regroupement de parcelles voisines", () => setClusters(true))} disabled={!q.data?.total}><Merge /> Parcelles contiguës</Button>
       )}
       {zone && (
         <Button asChild size="sm" variant="ghost"><Link href="/etudes"><BarChart3 /> Étude de cette zone</Link></Button>
@@ -196,18 +200,7 @@ export function ResultsPanel() {
           })}
         </div>
       </div>
-      {reserve && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={() => setReserve(null)}>
-          <div className="w-full max-w-sm rounded-xl border bg-popover p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Offre Pro">
-            <h2 className="text-base font-semibold">{reserve} : offre Pro</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Elle ajoute aussi Claude et les études de zone.</p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setReserve(null)}>Fermer</Button>
-              <Button asChild><Link href="/abonnement?offre=pro">Voir l&apos;offre Pro</Link></Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {reserve && <ReserveDialog {...reserve} onClose={() => setReserve(null)} />}
       {clusters && body && <ClustersDialog body={body} onClose={() => setClusters(false)} />}
       {mailing && body && <MailDialog scope={{ search: body }} onClose={() => setMailing(false)} />}
       {exporting && body && <ExportDialog body={body} onClose={() => setExporting(false)} />}

@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DPE_COLORS } from "@/config/layers";
 import { MailDialog } from "@/components/courriers/MailDialog";
+import { useOffre } from "@/components/offres/contexte";
+import { ReserveDialog } from "@/components/offres/ReserveDialog";
+import { couvre } from "@/config/offres";
 import { crm, useCrmMutation, useLeadByIdu, useUsers } from "@/components/crm/hooks";
 import { STAGES } from "@/lib/crm/types";
 import { aerialBBox, aerialUrl, projectRings } from "@/lib/parcelle/geo";
@@ -305,6 +308,7 @@ const OWNER_TITLE: Record<OwnerReport["type"], string> = {
 function ProprietaireTab({ base, onOccupants }: { base: ParcelBase; onOccupants: () => void }) {
   const q = useSection<OwnerReport>(base.idu, "proprietaire");
   const [mail, setMail] = useState(false);
+  const plan = useOffre();
   const pick = (scope: OwnerEntity["scope"], ...roles: OwnerEntity["role"][]) => q.data?.entities.filter((e) => e.scope === scope && roles.includes(e.role)) ?? [];
   const owners = pick("parcelle", "proprietaire"), units = pick("locaux", "proprietaire", "usufruitier");
   const users = [...pick("parcelle", "usufruitier", "exploitant"), ...pick("locaux", "exploitant")];
@@ -326,7 +330,7 @@ function ProprietaireTab({ base, onOccupants }: { base: ParcelBase; onOccupants:
           {managers.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Qui le gère (ce n&apos;est pas le propriétaire)</h3>{managers.map((e) => <EntityCard key={`${e.siren}${e.scope}`} e={e} />)}</section>}
           <p className="text-xs text-muted-foreground">{q.data.asOf && `Situation au ${q.data.asOf} (fichier officiel, publié une fois par an). `}Les commerces et entreprises installés ici peuvent être de simples locataires : <button type="button" className="font-medium underline" onClick={onOccupants}>voir les occupants</button>.</p>
           <div className="rounded-lg bg-muted p-3 text-xs"><p className="font-medium">Destinataire du courrier</p><p>{q.data.courrier.destinataire}</p><p>{q.data.courrier.adresse}</p>{base.mode === "imported" && <Button size="sm" className="mt-2" onClick={() => setMail(true)}>Générer le courrier</Button>}</div>
-          {mail && <MailDialog scope={{ idus: [base.idu] }} onClose={() => setMail(false)} />}
+          {mail && (couvre(plan, "avance") ? <MailDialog scope={{ idus: [base.idu] }} onClose={() => setMail(false)} /> : <ReserveDialog quoi="Courriers aux propriétaires" min="avance" onClose={() => setMail(false)} />)}
         </div>
       )}
     </State>

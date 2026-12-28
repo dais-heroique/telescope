@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { couvre, offre, type Plan } from "@/config/offres";
 import { getUser } from "./auth";
 
-export const offreRequise = (min: Plan) => NextResponse.json({ error: min === "pro" ? `Cette fonction fait partie de l'offre ${offre("pro").nom}.` : "Choisissez une offre pour accéder à cette page.", offre: min }, { status: 402 });
+export const offreRequise = (min: Plan) => NextResponse.json({ error: min !== "essentiel" ? `Cette fonction fait partie de l'offre ${offre(min).nom}.` : "Choisissez une offre pour accéder à cette page.", offre: min }, { status: 402 });
 
 /**
  * À appeler au début des routes de données : réponse de refus, ou `null` si la personne a l'offre demandée.

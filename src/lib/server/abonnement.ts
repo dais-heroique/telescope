@@ -1,4 +1,4 @@
-import { isPlan, offre, type Plan } from "@/config/offres";
+import { ESSAI_JOURS, isPlan, offre, PLANS, type Plan } from "@/config/offres";
 import type { Account } from "./accounts";
 import { appQueryOne, run } from "./db";
 import { configurationPortail, stripe, stripeEnabled, StripeError, tarifs } from "./stripe";
@@ -14,7 +14,7 @@ const vus = new Map<string, { exp: number; plan: Plan | null }>();
 export const oublier = (id: string) => vus.delete(id);
 const lire = (id: string) => appQueryOne<Abonnement>("select * from subscriptions where account_id = ?", [id]);
 
-interface Sub { id: string; status: string; cancel_at_period_end: boolean; cancel_at?: number | null; current_period_end?: number; items: { data: { id: string; current_period_end?: number; price: { id: string; unit_amount: number | null } }[] } }
+interface Sub { id: string; status: string; cancel_at_period_end: boolean; cancel_at?: number | null; current_period_end?: number; items: { data: { id: string; current_period_end?: number; price: { id: string; metadata?: { offre?: string } } }[] } }
 
 const inconnu = (e: unknown) => e instanceof StripeError && e.code === "resource_missing";
 
@@ -39,11 +39,11 @@ async function fermerPaiements(customer: string) {
 export async function synchroniser(accountId: string): Promise<{ abo: Abonnement | null; sub: Sub | null }> {
   const connu = await lire(accountId);
   if (!connu || !stripeEnabled()) return { abo: connu ?? null, sub: null };
-  const { prix } = await tarifs();
   const data = await abonnementsStripe(connu.customer_id);
-  const planDe = (s: Sub): Plan | null => (Object.keys(prix) as Plan[]).find((p) => s.items.data.some((i) => i.price.id === prix[p].id)) ?? null;
+  // L'offre est écrite sur le tarif lui-même : un abonné garde son accès même si le prix de vente change ensuite
+  const planDe = (s: Sub): Plan | null => PLANS.findLast((p) => s.items.data.some((i) => i.price.metadata?.offre === p)) ?? null;
   const ouverts = data.filter((s) => OUVERTS.includes(s.status) && planDe(s));
-  const sub = ouverts.find((s) => planDe(s) === "pro") ?? ouverts[0] ?? null;
+  const sub = PLANS.map((p) => ouverts.find((s) => planDe(s) === p)).findLast(Boolean) ?? null;
   const fin = sub ? (sub.cancel_at ?? sub.items.data[0]?.current_period_end ?? sub.current_period_end ?? null) : null;
   await run("update subscriptions set subscription_id = ?, plan = ?, status = ?, period_end = ?, cancel_at_end = ?, checked_at = unixepoch() where account_id = ?", [
     sub?.id ?? null, sub ? planDe(sub) : null, sub?.status ?? data[0]?.status ?? null, fin, sub && (sub.cancel_at_period_end || sub.cancel_at) ? 1 : 0, accountId,
@@ -79,6 +79,9 @@ async function clientStripe(a: Account, nouveau = false): Promise<string> {
   return (await lire(a.id))!.customer_id;
 }
 
+/** Un seul essai gratuit par compte : jamais après un premier abonnement, même arrêté. */
+export const essaiPossible = (a: Abonnement | null) => !a?.status;
+
 /** Adresse de la page de paiement ; pour un compte déjà abonné, confirmation du changement d'offre. */
 export async function payer(a: Account, plan: Plan, site: string): Promise<string> {
   const t = await tarifs();
@@ -86,11 +89,12 @@ export async function payer(a: Account, plan: Plan, site: string): Promise<strin
   const { abo, sub } = await synchroniser(a.id);
   if (sub) return abo?.plan === plan ? `${site}/abonnement` : gerer(a, site, plan);
   await fermerPaiements(client);
+  const essai = abo && essaiPossible(abo) ? ESSAI_JOURS : undefined;
   const ouvrir = (customer: string) =>
     stripe<{ url: string }>("POST", "checkout/sessions", {
       mode: "subscription", customer, client_reference_id: a.id, locale: "fr",
       line_items: [{ price: t.prix[plan].id, quantity: 1 }],
-      subscription_data: { metadata: { account_id: a.id, offre: offre(plan).nom } },
+      subscription_data: { trial_period_days: essai, metadata: { account_id: a.id, offre: offre(plan).nom } },
       success_url: `${site}/abonnement?retour=paiement`, cancel_url: `${site}/abonnement?offre=${plan}`,
     });
   try {

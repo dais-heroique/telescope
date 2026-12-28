@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLANS } from "@/config/offres";
 import { SITE_URL } from "@/lib/env";
 import { payer } from "@/lib/server/abonnement";
 import { accountById } from "@/lib/server/accounts";
@@ -10,7 +11,7 @@ import { stripeEnabled } from "@/lib/server/stripe";
 export const runtime = "nodejs";
 
 /** Choix d'une offre → adresse de la page de paiement Stripe. */
-export const POST = route({ plan: null, body: z.object({ plan: z.enum(["essentiel", "pro"]) }) }, async ({ user, body }) => {
+export const POST = route({ plan: null, body: z.object({ plan: z.enum(PLANS) }) }, async ({ user, body }) => {
   const a = await accountById(user.id);
   if (!a) return fail(403, "Créez d'abord un compte pour vous abonner.");
   if (!stripeEnabled()) return fail(503, "Le paiement n'est pas disponible pour le moment.");
