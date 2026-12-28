@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import { copyCsvToStaging } from "./lib/copy";
 import { db, trackRun } from "./lib/db";
+import { getJson } from "./lib/download";
 
 const DIDO = "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles";
 
@@ -17,9 +18,24 @@ const WANTED = [
   ...[1, 2, 3, 4, 5, 6].flatMap((i) => [`SEC_CADASTRE${i}`, `NUM_CADASTRE${i}`]),
 ];
 
+/** « 2026-01 » → « 2025-12 » */
+export function moisPrecedent(millesime: string): string {
+  const [a, m] = millesime.split("-").map(Number) as [number, number];
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/**
+ * Dernière version réellement publique : chaque mois, le SDES annonce la suivante environ une semaine avant sa diffusion et refuse
+ * alors toute demande sans millésime (HTTP 400). On prend dans ce cas la précédente.
+ */
+export async function millesimePublic(rid: string, maintenant = Date.now()): Promise<string> {
+  const meta = await getJson<{ millesime: string; published?: string }>(`${DIDO}/${rid}`);
+  return meta.published && Date.parse(meta.published) > maintenant ? moisPrecedent(meta.millesime) : meta.millesime;
+}
+
 /** L'API DiDo refuse les colonnes inconnues en listant celles autorisées : on s'en sert pour croiser avec WANTED. */
-export async function allowedColumns(rid: string): Promise<string[]> {
-  const res = await fetch(`${DIDO}/${rid}/csv?columns=__probe__`);
+export async function allowedColumns(rid: string, millesime: string): Promise<string[]> {
+  const res = await fetch(`${DIDO}/${rid}/csv?millesime=${millesime}&columns=__probe__`);
   const body = (await res.json()) as { errors?: string[] };
   const msg = body.errors?.[0] ?? "";
   const list = msg.split("autorisées")[1] ?? "";
@@ -32,9 +48,10 @@ export async function ingestSitadel(dep: string) {
     await sql`delete from permis_parcelles where dep = ${dep}`;
     let total = 0;
     for (const f of SITADEL_FILES) {
-      const allowed = new Set(await allowedColumns(f.rid));
+      const millesime = await millesimePublic(f.rid);
+      const allowed = new Set(await allowedColumns(f.rid, millesime));
       const cols = WANTED.filter((c) => allowed.has(c));
-      const res = await fetch(`${DIDO}/${f.rid}/csv?${new URLSearchParams({ DEP_CODE: `eq:${dep}`, columns: cols.join(",") })}`);
+      const res = await fetch(`${DIDO}/${f.rid}/csv?${new URLSearchParams({ millesime, DEP_CODE: `eq:${dep}`, columns: cols.join(",") })}`);
       if (!res.ok || !res.body) throw new Error(`Sitadel ${f.kind} : HTTP ${res.status}`);
       const hasLgt = cols.includes("NB_LGT_TOT_CREES");
       // Les fichiers « permis de démolir » et « permis d'aménager » nomment l'identifiant NUM_PD / NUM_PA (pas de TYPE_DAU).
