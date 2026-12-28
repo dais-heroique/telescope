@@ -43,7 +43,7 @@ export async function stripe<T>(method: "GET" | "POST" | "DELETE", path: string,
   return j;
 }
 
-interface Price { id: string; active: boolean; currency: string; unit_amount: number | null; livemode: boolean; recurring: { interval: string; interval_count: number } | null; product: { id: string; name: string } }
+interface Price { id: string; active: boolean; currency: string; unit_amount: number | null; livemode: boolean; recurring: { interval: string; interval_count: number } | null; product: { id: string; name: string; active?: boolean } }
 export interface Tarifs { prix: Record<Plan, Price>; live: boolean }
 
 let tarifsVus: { exp: number; t: Promise<Tarifs> } | undefined;
@@ -53,12 +53,17 @@ export function tarifs(): Promise<Tarifs> {
   if (tarifsVus && tarifsVus.exp > Date.now()) return tarifsVus.t;
   const t = (async () => {
     const ids = [...new Set(Object.keys(process.env).filter((k) => /^STRIPE_PRICE_/.test(k)).map(env).filter(Boolean))];
-    const trouves = (await Promise.all(ids.map((id) => stripe<Price>("GET", `prices/${encodeURIComponent(id)}`, { expand: ["product"] }).catch((e) => void console.error("[stripe]", (e as Error).message))))).filter((p) => p != null);
+    const [indiques, { data }] = await Promise.all([
+      Promise.all(ids.map((id) => stripe<Price>("GET", `prices/${encodeURIComponent(id)}`, { expand: ["product"] }).catch((e) => void console.error("[stripe]", (e as Error).message)))),
+      stripe<{ data: Price[] }>("GET", "prices", { active: true, type: "recurring", limit: 100, expand: ["data.product"] }),
+    ]);
+    // Tarifs indiqués dans les variables d'abord, puis ceux des produits « Conforva » du compte Stripe
+    const trouves = [...indiques.filter((p) => p != null), ...data.filter((p) => p.product.active !== false && /conforva/i.test(p.product.name) && !ids.includes(p.id))];
     const resume = trouves.map((p) => `${p.product?.name} ${(p.unit_amount ?? 0) / 100} ${p.currency}/${p.recurring?.interval ?? "unique"}${p.active ? "" : " (inactif)"}${p.livemode ? "" : " (test)"}`).join(" ; ");
     const prix = Object.fromEntries(OFFRES.map((o) => [o.id, trouves.find((p) => p.active && p.currency === "eur" && p.unit_amount === o.prix * 100 && p.recurring?.interval === "month" && p.recurring.interval_count === 1)]));
     console.log(`[stripe] tarifs : ${resume || "aucun"}`);
     if (!OFFRES.every((o) => prix[o.id])) throw new Error(`tarif Stripe manquant (${OFFRES.filter((o) => !prix[o.id]).map((o) => `${o.prix} €`).join(", ")})`);
-    return { prix: prix as Record<Plan, Price>, live: trouves[0]!.livemode };
+    return { prix: prix as Record<Plan, Price>, live: prix.pro!.livemode };
   })();
   tarifsVus = { exp: Date.now() + 3600_000, t };
   t.catch(() => (tarifsVus = undefined));

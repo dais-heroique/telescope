@@ -5,8 +5,8 @@ import { createServer } from "node:http";
  * `node e2e/faux-stripe.mjs 4242` le lance seul ; les tests unitaires l'importent.
  */
 export function fauxStripe(port = 0) {
-  const etat = { clients: new Map(), abos: new Map(), pages: new Map(), appels: [], panne: false, n: 0 };
-  const PRIX = { price_starter: [2900, "Starter"], price_growth: [7900, "Growth"], price_pro: [29900, "Pro"] };
+  const etat = { clients: new Map(), abos: new Map(), pages: new Map(), appels: [], panne: false, n: 0, catalogue: [] };
+  const PRIX = { price_starter: [2900, "Starter"], price_growth: [7900, "Growth"], price_pro: [29900, "Pro"], price_autre: [29900, "Autre site"], price_conforva: [29900, "Conforva Pro"] };
   const prix = (id) => ({ id, active: true, currency: "eur", unit_amount: PRIX[id][0], livemode: false, recurring: { interval: "month", interval_count: 1 }, product: { id: `prod_${id}`, name: PRIX[id][1] } });
   const abo = (customer, price) => {
     const id = `sub_${++etat.n}`;
@@ -17,6 +17,7 @@ export function fauxStripe(port = 0) {
   function api(method, path, q) {
     if (etat.panne) return [500, { error: { message: "panne" } }];
     const [a, id, act] = path.split("/");
+    if (path === "prices") return [200, { data: etat.catalogue.map(prix) }];
     if (a === "prices") return PRIX[id] ? [200, prix(id)] : absent;
     if (a === "customers") {
       const c = { id: `cus_${++etat.n}`, email: q.get("email") };

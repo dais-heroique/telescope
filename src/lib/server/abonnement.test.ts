@@ -7,7 +7,7 @@ import { couvre } from "@/config/offres";
 import { fauxStripe } from "../../../e2e/faux-stripe.mjs";
 
 const SITE = "https://conforva.test";
-type Faux = { url: string; etat: { abos: Map<string, { id: string; status: string; customer: string; cancel_at_period_end: boolean }>; clients: Map<string, unknown>; pages: Map<string, { status: string }>; panne: boolean }; page: (url: string) => string | null; fermer: () => void };
+type Faux = { url: string; etat: { abos: Map<string, { id: string; status: string; customer: string; cancel_at_period_end: boolean }>; clients: Map<string, unknown>; pages: Map<string, { status: string }>; panne: boolean; catalogue: string[] }; page: (url: string) => string | null; fermer: () => void };
 let F: Faux, S: typeof import("./stripe"), B: typeof import("./abonnement"), A: typeof import("./accounts"), D: typeof import("./db");
 
 beforeAll(async () => {
@@ -32,6 +32,17 @@ describe("offres", () => {
   it("reconnaît les tarifs à 79 € et 299 € et ignore le troisième", async () => {
     const t = await S.tarifs();
     expect([t.prix.essentiel.id, t.prix.pro.id]).toEqual(["price_growth", "price_pro"]);
+  });
+  it("à défaut de variable, prend le tarif d'un produit Conforva du compte Stripe, jamais celui d'un autre site", async () => {
+    vi.resetModules();
+    process.env.STRIPE_PRICE_PRO = "price_starter";
+    F.etat.catalogue = ["price_autre", "price_conforva"];
+    expect((await (await import("./stripe")).tarifs()).prix.pro.id).toBe("price_conforva");
+    vi.resetModules();
+    F.etat.catalogue = ["price_autre"];
+    await expect((await import("./stripe")).tarifs()).rejects.toThrow("299 €");
+    process.env.STRIPE_PRICE_PRO = "price_pro";
+    F.etat.catalogue = [];
   });
   it("met les paramètres au format de Stripe", () => {
     expect(decodeURIComponent(S.encode({ a: { b: [{ c: 1 }, "x"] }, d: undefined, e: false }).toString())).toBe("a[b][0][c]=1&a[b][1]=x&e=false");
