@@ -63,6 +63,14 @@ describe("comptes", () => {
     expect((await A.sessionAccount(a.id))?.session_version).toBe(2);
   });
 
+  it("mot de passe changé par une autre instance : la nouvelle session est reconnue malgré la mémoire locale", async () => {
+    const a = (await A.accountByEmail("a@exemple.fr"))!;
+    await A.sessionAccount(a.id); // en mémoire : version actuelle
+    await D.run("update accounts set session_version = session_version + 1 where id = ?", [a.id]);
+    expect((await A.sessionAccount(a.id))?.session_version).toBe(a.session_version);
+    expect((await A.sessionAccount(a.id, a.session_version + 1))?.session_version).toBe(a.session_version + 1);
+  });
+
   it("supprimer un compte efface ses données et pas celles des autres", async () => {
     const [a, b] = [(await A.accountByEmail("a@exemple.fr"))!, (await A.accountByEmail("b@exemple.fr"))!];
     await A.deleteAccount(a.id);

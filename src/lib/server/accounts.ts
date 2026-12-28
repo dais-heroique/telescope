@@ -16,11 +16,12 @@ const COLS = "id, email, name, password_hash, email_verified_at, session_version
 export const accountByEmail = (email: string) => appQueryOne<Account>(`select ${COLS} from accounts where email = ?`, [email]);
 export const accountById = (id: string) => appQueryOne<Account>(`select ${COLS} from accounts where id = ?`, [id]);
 
-// Une session est vérifiée à chaque requête (et la carte en fait beaucoup) : 30 s de mémoire évitent d'interroger la base à chaque fois
+// Une session est vérifiée à chaque requête (et la carte en fait beaucoup) : 30 s de mémoire évitent d'interroger la base à chaque fois.
+// Cette mémoire est propre à chaque instance du serveur : si la version attendue diffère (mot de passe changé via une autre instance), on relit la base.
 const seen = new Map<string, { exp: number; a: Account | null }>();
-export async function sessionAccount(id: string): Promise<Account | null> {
+export async function sessionAccount(id: string, version?: unknown): Promise<Account | null> {
   const hit = seen.get(id);
-  if (hit && hit.exp > Date.now()) return hit.a;
+  if (hit && hit.exp > Date.now() && (version === undefined || hit.a?.session_version === version)) return hit.a;
   const a = await accountById(id);
   if (seen.size > 2000) seen.clear();
   seen.set(id, { exp: Date.now() + 30_000, a });

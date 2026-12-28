@@ -50,7 +50,7 @@ export async function signSession(sub: string, version?: number): Promise<string
 export async function resolveUser(sub: unknown, version: unknown): Promise<User | null> {
   if (typeof sub !== "string") return null;
   if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès VIGIE", isAdmin: true };
-  const a = await sessionAccount(sub);
+  const a = await sessionAccount(sub, version);
   return a && a.session_version === version ? { id: a.id, email: a.email, name: a.name, isAdmin: false } : null;
 }
 
