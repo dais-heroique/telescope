@@ -3,8 +3,10 @@ name: Construire les données
 # Pour chaque département : ingestion PostGIS éphémère → export SQLite local → découpage en morceaux compressés →
 # publication dans la release GitHub « data-<dep> » (hébergement gratuit, lu à la demande par l'application).
 # Déclenchement : push sur .github/data-trigger.txt (1re ligne = départements, « metropole » ou « france »),
-# ou automatiquement toutes les 6 heures : les 6 départements aux données les plus anciennes sont reconstruits
+# ou automatiquement, environ toutes les 6 heures : les 6 départements aux données les plus anciennes sont reconstruits
 # (≈ 24 par jour → toute la France rafraîchie en 4 à 5 jours ; l'application voit les nouvelles données en ≤ 10 min).
+# GitHub saute ou retarde souvent des passages planifiés : on lui en propose un par heure, et l'étape « Est-ce le moment ? »
+# s'arrête aussitôt si la dernière publication a moins de 5 heures ou si une construction est en cours.
 #
 # GitHub ne lance les tâches planifiées que depuis la branche principale : ce fichier doit donc y être présent, à l'identique.
 # Le code, lui, est toujours pris sur la branche du site (CODE_REF ci-dessous) : ne pas la supprimer.
@@ -13,7 +15,7 @@ on:
   push:
     paths: [".github/data-trigger.txt"]
   schedule:
-    - cron: "23 1,7,13,19 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       deps:
@@ -31,15 +33,33 @@ jobs:
     outputs:
       deps: ${{ steps.p.outputs.deps }}
     steps:
+      - name: Est-ce le moment ?
+        id: moment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          ALLER=oui
+          if [ "$EVENT" = "schedule" ]; then
+            EN_COURS="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-data.yml/runs?per_page=30" --jq "[.workflow_runs[] | select(.status != \"completed\" and .id != $GITHUB_RUN_ID)] | length")"
+            DERNIERE="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("data-")) | .assets[] | select(.name | startswith("manifest-") or startswith("essai-")) | .updated_at' | sort | tail -n1)"
+            AGE=$(( ($(date -u +%s) - $(date -u -d "${DERNIERE:-2000-01-01}" +%s)) / 60 ))
+            echo "constructions en cours : $EN_COURS ; dernière publication il y a $AGE min"
+            if [ "$EN_COURS" -gt 0 ] || [ "$AGE" -lt 300 ]; then ALLER=non; fi
+          fi
+          echo "aller=$ALLER" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.moment.outputs.aller == 'oui'
         with:
           ref: ${{ github.event_name == 'push' && github.ref || 'claude/vigie-platform-setup-x0gg0z' }} # CODE_REF
       - name: Garder la planification active
+        if: github.event_name == 'schedule' && steps.moment.outputs.aller == 'oui'
         # GitHub suspend les tâches planifiées d'un dépôt public sans activité depuis 60 jours : on la réactive à chaque passage.
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/build-data.yml/enable" || echo "::warning::réactivation impossible"
       - id: p
+        if: steps.moment.outputs.aller == 'oui'
         env:
           INPUT_DEPS: ${{ inputs.deps }}
           EVENT: ${{ github.event_name }}
@@ -76,6 +96,7 @@ jobs:
 
   build:
     needs: plan
+    if: needs.plan.outputs.deps != '' && needs.plan.outputs.deps != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
