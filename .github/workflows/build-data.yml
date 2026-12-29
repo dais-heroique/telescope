@@ -3,7 +3,7 @@ name: Construire les données
 # Pour chaque département : ingestion PostGIS éphémère → export SQLite local → découpage en morceaux compressés →
 # publication dans la release GitHub « data-<dep> » (hébergement gratuit, lu à la demande par l'application).
 # Déclenchement : push sur .github/data-trigger.txt (1re ligne = départements, « metropole » ou « france »),
-# ou automatiquement, environ toutes les 6 heures : les 6 départements aux données les plus anciennes sont reconstruits
+# ou automatiquement, plusieurs fois par jour : les départements aux données les plus anciennes sont reconstruits
 # (≈ 24 par jour → toute la France rafraîchie en 4 à 5 jours ; l'application voit les nouvelles données en ≤ 10 min).
 # GitHub saute ou retarde souvent des passages planifiés : on lui en propose un par heure, et l'étape « Est-ce le moment ? »
 # s'arrête aussitôt si la dernière publication a moins de 5 heures ou si une construction est en cours.
@@ -47,7 +47,10 @@ jobs:
             echo "constructions en cours : $EN_COURS ; dernière publication il y a $AGE min"
             if [ "$EN_COURS" -gt 0 ] || [ "$AGE" -lt 300 ]; then ALLER=non; fi
           fi
+          # un département par heure écoulée, entre 6 et 24 : le rythme (≈ 24 par jour) tient même quand GitHub espace les passages
+          NB=$(( ${AGE:-0} / 60 )); [ "$NB" -lt 6 ] && NB=6; [ "$NB" -gt 24 ] && NB=24
           echo "aller=$ALLER" >> "$GITHUB_OUTPUT"
+          echo "nb=$NB" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.moment.outputs.aller == 'oui'
         with:
@@ -63,10 +66,11 @@ jobs:
         env:
           INPUT_DEPS: ${{ inputs.deps }}
           EVENT: ${{ github.event_name }}
+          NB: ${{ steps.moment.outputs.nb }}
           GH_TOKEN: ${{ github.token }}
         run: |
           RAW="$INPUT_DEPS"
-          if [ "$EVENT" = "schedule" ]; then RAW="anciens:6"; fi
+          if [ "$EVENT" = "schedule" ]; then RAW="anciens:$NB"; fi
           if [ -z "$RAW" ]; then RAW="$(head -n1 .github/data-trigger.txt)"; fi
           RAW="$(echo "$RAW" | sed 's/#.*//' | tr ',' ' ')"
           METRO="$(printf '%02d ' $(seq 1 19)) 2A 2B $(printf '%02d ' $(seq 21 95))"
