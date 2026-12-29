@@ -15,7 +15,7 @@ on:
   push:
     paths: [".github/data-trigger.txt"]
   schedule:
-    - cron: "23 * * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
     inputs:
       deps:
