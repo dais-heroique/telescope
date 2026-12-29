@@ -47,7 +47,9 @@ Règles d'urbanisme
 - Pour chaque règle tirée du règlement : article, numéro de la balise [PAGE n], et une citation recopiée mot pour mot. Chaque citation est ensuite recherchée automatiquement dans le PDF.
 - N'écris jamais une règle de mémoire. Si le texte fourni ne la donne pas, mets-la dans « a_verifier ».
 - « mesure » relie une règle à un chiffre utilisé par le calcul. Donne la valeur qui s'applique au projet envisagé. Quand la règle est une formule (par exemple la moitié de la hauteur, au moins 3 m), calcule la valeur pour la hauteur que tu proposes et explique-le dans « regle ». Si la règle dépend d'un plan graphique qui n'est pas fourni (hauteur ou emprise au plan), mesure « aucune » et ajoute le point dans « a_verifier ».
-- Implantation obligatoire à l'alignement ou possible en limite : recul 0.
+- Implantation obligatoire à l'alignement ou possible en limite : recul 0. Si le texte laisse le choix entre la limite et un recul minimal, donne ce recul minimal.
+- Stationnement : donne la valeur qui s'applique aux logements que tu proposes. Si aucune place n'est exigée, donne 0, pour les logements comme pour l'activité.
+- Quand le règlement interdit de construire, ou réduit nettement la hauteur, au-delà d'une certaine distance de la rue (bande de constructibilité), donne cette distance dans « profondeur_max_m ».
 - Couvre au moins, quand le texte en parle : destinations autorisées et interdites, emprise au sol, hauteur, recul sur rue, recul sur les voisins, distance entre bâtiments, espaces verts ou pleine terre, stationnement, logements sociaux, aspect extérieur.
 
 Mesures : ${Object.entries(MESURES).map(([k, m]) => `${k} (${m.nom}${m.unite ? `, en ${m.unite}` : ""})`).join(" ; ")}.
@@ -71,7 +73,7 @@ function fiche(d: Donnees, programme: Programme, souhaits: string, demolir: bool
     commune: d.commune, adresse: d.adresse, surface_m2: Math.round(d.terrain.surface), nombre_de_parcelles: d.terrain.parcelles.length,
     longueur_sur_rue_m: m(true), longueur_contre_voisins_m: m(false), pente: d.pente ? `altitude de ${d.pente.min} à ${d.pente.max} m sur le terrain` : "inconnue",
     zones: d.zones.map((z) => ({ zone: z.libelle, nom: z.nom, part_du_terrain_pct: z.part })), commune_sans_plan_urbanisme: d.rnu,
-    prescriptions: d.prescriptions, servitudes: d.servitudes, risques: d.risques, bati_present: d.bati, bati_present_sera: demolir ? "démoli" : "gardé",
+    prescriptions: d.prescriptions, servitudes: d.servitudes, risques: d.risques, hauteur_des_batiments_voisins_m: d.terrain.bati.filter((b) => !b.surTerrain).map((b) => Math.round(b.hauteur)).sort((a, b) => a - b), bati_present: d.bati, bati_present_sera: demolir ? "démoli" : "gardé",
     permis_recents_autour: d.permis.slice(0, 10), prix_medians_m2: d.prix,
     programme_demande: PROGRAMMES[programme], souhaits: souhaits || "aucun",
   };

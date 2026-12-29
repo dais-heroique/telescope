@@ -125,7 +125,7 @@ export default async function Accueil() {
             </p>
             <DemoEtude />
             <p className="mt-6 max-w-[75ch] text-sm text-muted-foreground">
-              Exemple sur un terrain réel, avec des règles de PLU fictives. Étude préliminaire générée par IA, à faire vérifier par un architecte et par la mairie. {etudesOuvertes ? "Incluse dans l’offre Ultime." : "Bientôt disponible dans l’offre Ultime."}
+              Terrain et règlement réels : 18 rue Marivaux à Limoges, PLU publié au Géoportail de l&apos;urbanisme en décembre 2026. Étude préliminaire générée par IA, à faire vérifier par un architecte et par la mairie. {etudesOuvertes ? "Incluse dans l’offre Ultime." : "Bientôt disponible dans l’offre Ultime."}
             </p>
           </div>
         </section>

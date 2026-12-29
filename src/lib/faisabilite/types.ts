@@ -30,6 +30,7 @@ export const MESURES = {
   hauteur_max_m: { nom: "Hauteur maximale", unite: "m", sens: "max" },
   niveaux_max: { nom: "Nombre de niveaux maximal", unite: "", sens: "max" },
   recul_voie_m: { nom: "Recul par rapport à la rue", unite: "m", sens: "min" },
+  profondeur_max_m: { nom: "Profondeur constructible depuis la rue", unite: "m", sens: "max" },
   recul_limites_m: { nom: "Recul par rapport aux voisins", unite: "m", sens: "min" },
   distance_batiments_m: { nom: "Distance entre deux bâtiments", unite: "m", sens: "min" },
   espaces_verts_min_pct: { nom: "Espaces verts minimum", unite: "%", sens: "min" },

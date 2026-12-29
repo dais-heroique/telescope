@@ -1,11 +1,11 @@
 import { DpeChip } from "@/components/parcelle/DpeChip";
 import { Onglets } from "./Onglets";
 
-/** Résultats réels du connecteur sur Annecy et Thonon-les-Bains (décembre 2026), sans adresse ni nom de propriétaire. */
+/** Résultats réels du connecteur sur Grenoble et Thonon-les-Bains (décembre 2026), sans adresse ni nom de propriétaire. */
 const IMMEUBLES = [
-  ["Société par actions", "518 m²", "5 logements", "1960", "G", 76],
-  ["Société civile immobilière", "801 m²", "3 logements", "1910", "F", 68],
-  ["Société civile immobilière", "1 603 m²", "10 logements", "1975", "E", 64],
+  ["Société civile immobilière", "210 m²", "8 logements", "1938", "G", 86],
+  ["Société à responsabilité limitée", "172 m²", "11 logements", "1870", "G", 82],
+  ["Société civile immobilière", "1 437 m²", "14 logements", "1900", "F", 81],
 ] as const;
 const PRIX = [["2021", "3 195 €", "3 944 €"], ["2023", "3 474 €", "4 038 €"], ["2025", "3 542 €", "4 524 €"]] as const;
 
@@ -22,8 +22,8 @@ const EXEMPLES = [
   {
     id: "biens", titre: "Recherche d'immeubles",
     contenu: (
-      <Echange question="Trouve-moi à Annecy les immeubles qui appartiennent à une seule société, avec au moins un logement classé F ou G.">
-        <p>7 immeubles correspondent. Voici trois d&apos;entre eux, avec leur score de probabilité de vente sur 100 :</p>
+      <Echange question="Trouve-moi à Grenoble les immeubles classés F ou G au DPE qui appartiennent à une seule société.">
+        <p>9 immeubles correspondent. Voici les trois premiers, avec leur score de probabilité de vente sur 100 :</p>
         <ul className="mt-4 divide-y border-y">
           {IMMEUBLES.map(([qui, terrain, logements, annee, dpe, note]) => (
             <li key={terrain} className="flex items-center gap-4 py-3">
@@ -60,7 +60,7 @@ const EXEMPLES = [
         <p>C&apos;est fait :</p>
         <ul className="mt-4 divide-y border-y">
           <li className="py-3"><span className="block font-medium">Bien ajouté</span><span className="text-sm text-muted-foreground">Étape « À prospecter »</span></li>
-          <li className="py-3"><span className="block font-medium">Note enregistrée</span><span className="text-sm text-muted-foreground">5 logements, un seul propriétaire, étiquette G.</span></li>
+          <li className="py-3"><span className="block font-medium">Note enregistrée</span><span className="text-sm text-muted-foreground">8 logements, un seul propriétaire, étiquette G.</span></li>
           <li className="py-3"><span className="block font-medium">Rappel créé</span><span className="text-sm text-muted-foreground">Lundi, contacter le propriétaire.</span></li>
         </ul>
       </Echange>

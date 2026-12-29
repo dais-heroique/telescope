@@ -71,6 +71,23 @@ describe("scénario", () => {
     expect(vide.logements).toBe(0);
     expect(vide.alertes[0]).toContain("Aucun bâtiment");
   });
+  it("reste dans la bande constructible, côté rue", () => {
+    const b = calculer(t, retenir([{ mesure: "recul_voie_m", valeur: 0 }, { mesure: "profondeur_max_m", valeur: 15 }, { mesure: "recul_limites_m", valeur: 3 }], true), idee, true, []);
+    expect(b.batiments.length).toBeGreaterThan(0);
+    for (const x of b.batiments) for (const p of x.contour) {
+      expect(p[1]).toBeLessThanOrEqual(15.5);
+      expect(Math.min(p[0], 40 - p[0])).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("à taille égale, se place près de la rue", () => {
+    const m = calculer(t, retenir([], true), { ...idee, type: "maisons", niveaux: 2, taille_logement_m2: 100 }, true, []);
+    expect(Math.min(...m.batiments[0]!.contour.map((p) => p[1]))).toBeLessThan(1);
+  });
+  it("n'exige pas de parking quand le règlement en dispense", () => {
+    const sans = retenir([{ mesure: "stationnement_par_logement", valeur: 0 }, { mesure: "m2_par_place_activite", valeur: 0 }], true);
+    expect(calculer(t, sans, { ...idee, type: "mixte", part_activite_pct: 30 }, true, []).placesRequises).toBe(0);
+    expect(retenir([{ mesure: "m2_par_place_activite", valeur: 0 }, { mesure: "m2_par_place_activite", valeur: 40 }], true).m2_par_place_activite.valeur).toBe(40);
+  });
   it("pose des maisons séparées", () => {
     const m = calculer(t, regles, { ...idee, type: "maisons", niveaux: 2, taille_logement_m2: 100 }, true, []);
     expect(m.logements).toBe(m.batiments.length);

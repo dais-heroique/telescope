@@ -73,14 +73,15 @@ export function axeDe(limites: Terrain["limites"]): number {
   return best ? (best[0] * Math.PI) / 90 : 0;
 }
 
-/** Implante des rectangles alignés sur la direction principale, là où `permis` est vrai. */
+/** Implante des rectangles alignés sur la direction principale, là où `permis` est vrai ; à taille égale, là où `eloignement` est le plus petit. */
 export class Implantation {
   private readonly cos: number; private readonly sin: number;
   private readonly x0: number; private readonly y0: number;
   readonly pas: number; private readonly cols: number; private readonly rows: number;
   private readonly libre: Uint8Array;
+  private readonly loin: Float32Array | null;
 
-  constructor(terrain: Terrain, axe: number, permis: (p: Pt) => boolean) {
+  constructor(terrain: Terrain, axe: number, permis: (p: Pt) => boolean, eloignement?: (p: Pt) => number) {
     this.cos = Math.cos(axe); this.sin = Math.sin(axe);
     const pts = terrain.parcelles.flatMap((p) => p.polygones.flatMap((g) => g[0]!)).map((p) => this.tourner(p));
     const [x0, y0, x1, y1] = emprise(pts);
@@ -88,7 +89,12 @@ export class Implantation {
     this.pas = Math.max(0.5, Math.min(1, Math.sqrt(((x1 - x0) * (y1 - y0)) / 50_000)), Math.sqrt(((x1 - x0) * (y1 - y0)) / 400_000));
     this.cols = Math.ceil((x1 - x0) / this.pas); this.rows = Math.ceil((y1 - y0) / this.pas);
     this.libre = new Uint8Array(this.cols * this.rows);
-    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.libre[r * this.cols + c] = permis(this.monde(x0 + (c + 0.5) * this.pas, y0 + (r + 0.5) * this.pas)) ? 1 : 0;
+    this.loin = eloignement ? new Float32Array(this.cols * this.rows) : null;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
+      const p = this.monde(x0 + (c + 0.5) * this.pas, y0 + (r + 0.5) * this.pas), i = r * this.cols + c;
+      this.libre[i] = permis(p) ? 1 : 0;
+      if (this.loin && this.libre[i]) this.loin[i] = eloignement!(p);
+    }
   }
   private tourner(p: Pt): Pt { return [p[0] * this.cos + p[1] * this.sin, -p[0] * this.sin + p[1] * this.cos]; }
   private monde(x: number, y: number): Pt { return [x * this.cos - y * this.sin, x * this.sin + y * this.cos]; }
@@ -101,8 +107,8 @@ export class Implantation {
    * compris entre `lMin` et `lMax` et la surface ne dépasse pas `max`. L'espace autour (`ecart`) est ensuite réservé.
    */
   poser(o: { profondeurs: number[]; lMin: number; lMax: number; max: number; ecart: number }): Rect | null {
-    let best: { c: number; r: number; w: number; h: number; s: number } | null = null;
-    const { cols, rows, pas, libre } = this;
+    let best: { c: number; r: number; w: number; h: number; s: number; e: number } | null = null;
+    const { cols, rows, pas, libre, loin } = this;
     for (const droit of [true, false]) {
       const W = droit ? cols : rows, H = droit ? rows : cols;
       const v = (c: number, r: number) => (droit ? libre[r * cols + c] : libre[c * cols + r]);
@@ -116,7 +122,11 @@ export class Implantation {
             if (c < W && haut[c]! >= p.n) continue;
             const l = Math.min(c - debut, p.lMax);
             const s = l * p.n;
-            if (l >= p.lMin && (!best || s > best.s * 1.001)) best = droit ? { c: debut, r: r - p.n + 1, w: l, h: p.n, s } : { c: r - p.n + 1, r: debut, w: p.n, h: l, s };
+            if (l >= p.lMin && (!best || s > best.s * (loin ? 0.999 : 1.001))) {
+              const b = droit ? { c: debut, r: r - p.n + 1, w: l, h: p.n } : { c: r - p.n + 1, r: debut, w: p.n, h: l };
+              const e = loin ? loin[(b.r + (b.h >> 1)) * cols + b.c + (b.w >> 1)]! : 0;
+              if (!best || s > best.s * 1.001 || e < best.e - 0.01) best = { ...b, s, e };
+            }
             debut = c + 1;
           }
         }

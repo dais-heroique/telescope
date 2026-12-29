@@ -32,7 +32,7 @@ export function adresses(r: RefReglement): string[] {
 }
 
 async function telecharger(url: string): Promise<Uint8Array | null> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(25_000) });
   if (!res.ok || !res.body || Number(res.headers.get("content-length") ?? 0) > TAILLE_MAX) return null;
   const morceaux: Uint8Array[] = [];
   let n = 0;
@@ -53,12 +53,15 @@ export async function textePdf(pdf: Uint8Array): Promise<string[]> {
 }
 
 export async function lireReglement(refs: RefReglement[]): Promise<Reglement | null> {
-  for (const url of [...new Set(refs.flatMap(adresses))]) {
+  const refusees = new Set<string>();
+  // Deux essais par adresse : le serveur officiel a parfois un trou de quelques secondes
+  for (const url of [...new Set(refs.flatMap(adresses))].flatMap((u) => [u, u])) {
+    if (refusees.has(url)) continue;
     try {
       const pdf = await telecharger(url);
-      if (!pdf) continue;
-      const pages = await textePdf(pdf);
+      const pages = pdf ? await textePdf(pdf) : [];
       if (pages.reduce((s, p) => s + p.length, 0) >= TEXTE_MIN) return { nom: decodeURIComponent(url.split("/").pop()!), url, pages, source: "officiel" };
+      refusees.add(url);
     } catch (e) {
       console.warn("[faisabilite] règlement illisible", new URL(url).host, e instanceof Error ? e.message : e);
     }

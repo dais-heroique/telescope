@@ -1,7 +1,7 @@
 import { Document, G, Link, Page, Polygon, Polyline, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { planMasse, volumes, type Dessin } from "@/lib/faisabilite/dessin";
-import { AVERTISSEMENT, AVIS, lignes, m2, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
-import { MESURES, PROGRAMMES, type Faisabilite, type Mesure } from "@/lib/faisabilite/types";
+import { AVERTISSEMENT, AVIS, lignes, m2, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
+import { MESURES, PROGRAMMES, type Faisabilite } from "@/lib/faisabilite/types";
 import type { AgencySettings } from "../letters";
 
 const st = StyleSheet.create({
@@ -60,9 +60,10 @@ export async function renderFaisabilitePdf(e: Faisabilite, s: AgencySettings): P
         )}
         <View wrap={false}>
           <Text style={st.h2}>Les règles utilisées pour le calcul</Text>
-          {(Object.keys(MESURES) as Mesure[]).map((m) => (
+          {mesuresDe(r).map((m) => (
             <View key={m} style={st.ligne}><Text style={{ flex: 1 }}>{MESURES[m].nom}</Text><Text style={{ ...st.b, width: 120 }}>{net(valeurRegle(r.retenues, m))}</Text><Text style={{ ...st.gris, width: 110 }}>{origineRegle(r, m)}</Text></View>
           ))}
+          <Text style={{ ...st.gris, marginTop: 10 }}>{net(REFERENCES)}</Text>
         </View>
         <Pied />
       </Page>
@@ -98,7 +99,6 @@ export async function renderFaisabilitePdf(e: Faisabilite, s: AgencySettings): P
         {r.contraintes.map((c, i) => <View key={i} style={st.ligne} wrap={false}><Text style={{ ...st.b, width: 95 }}>{net(c.sujet)}</Text><Text style={{ flex: 1 }}>{net(c.effet)}</Text><Text style={{ ...st.gris, width: 90, textAlign: "right" }}>{c.importance}</Text></View>)}
         {r.a_verifier.length > 0 && <Text style={st.h2}>À vérifier avant d&apos;aller plus loin</Text>}
         {r.a_verifier.map((v, i) => <View key={i} style={st.ligne} wrap={false}><Text style={{ flex: 1 }}>{net(v.point)}</Text><Text style={{ ...st.gris, width: 150, textAlign: "right" }}>{net(v.aupres_de)}</Text></View>)}
-        <Text style={{ ...st.gris, marginTop: 14 }}>{net(REFERENCES)}</Text>
         <Pied />
       </Page>
     </Document>,

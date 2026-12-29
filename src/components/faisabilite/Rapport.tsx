@@ -7,8 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, FileDown, HelpCircle, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { planMasse, volumes } from "@/lib/faisabilite/dessin";
-import { AVERTISSEMENT, AVIS, euros, lignes, m2, niveaux, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
-import { MESURES, PROGRAMMES, type Donnees, type Faisabilite, type Mesure, type Resultat, type Scenario } from "@/lib/faisabilite/types";
+import { AVERTISSEMENT, AVIS, euros, lignes, m2, niveaux, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
+import { MESURES, PROGRAMMES, type Donnees, type Faisabilite, type Resultat, type Scenario } from "@/lib/faisabilite/types";
 import { DessinSvg } from "./DessinSvg";
 
 const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="titre text-2xl font-bold">{children}</h2>;
@@ -66,7 +66,7 @@ function Resultats({ e, r, d }: { e: Faisabilite; r: Resultat; d: Donnees }) {
       <section>
         <H2>Les règles utilisées pour le calcul</H2>
         <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
-          {(Object.keys(MESURES) as Mesure[]).map((m) => (
+          {mesuresDe(r).map((m) => (
             <div key={m} className="flex items-baseline justify-between gap-4 border-b py-2.5 text-sm"><dt>{MESURES[m].nom}<span className="block text-xs text-muted-foreground">{origineRegle(r, m)}</span></dt><dd className="shrink-0 text-right font-semibold tabular-nums">{valeurRegle(r.retenues, m)}</dd></div>
           ))}
         </dl>

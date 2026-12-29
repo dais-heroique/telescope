@@ -17,14 +17,14 @@ const SUPPOSEES: Partial<Record<Mesure, number>> = { emprise_max_pct: 40, hauteu
 /** Règlement lu mais muet sur ce point : seules ces valeurs restent supposées, le reste est sans limite écrite. */
 const DE_BASE: Partial<Record<Mesure, number>> = { distance_batiments_m: 4, stationnement_par_logement: 1, m2_par_place_activite: 50 };
 const BORNES: Record<Mesure, [number, number]> = {
-  emprise_max_pct: [0, 100], hauteur_max_m: [0, 200], niveaux_max: [0, 60], recul_voie_m: [0, 100], recul_limites_m: [0, 50], distance_batiments_m: [0, 50],
-  espaces_verts_min_pct: [0, 100], stationnement_par_logement: [0, 5], m2_par_place_activite: [5, 1000],
+  emprise_max_pct: [0, 100], hauteur_max_m: [0, 200], niveaux_max: [0, 60], recul_voie_m: [0, 100], profondeur_max_m: [6, 200], recul_limites_m: [0, 50], distance_batiments_m: [0, 50],
+  espaces_verts_min_pct: [0, 100], stationnement_par_logement: [0, 5], m2_par_place_activite: [0, 1000],
 };
 
-/** Une valeur par règle chiffrée : la plus contraignante parmi celles lues dans le règlement. */
+/** Une valeur par règle chiffrée : la plus contraignante parmi celles lues dans le règlement. Pour le parking d'activité, 0 veut dire « aucune place exigée ». */
 export function retenir(regles: Pick<Regle, "mesure" | "valeur">[], lu: boolean): Regles {
   return Object.fromEntries((Object.keys(MESURES) as Mesure[]).map((m) => {
-    const v = regles.filter((r) => r.mesure === m && r.valeur !== null && Number.isFinite(r.valeur) && r.valeur >= BORNES[m][0] && r.valeur <= BORNES[m][1]).map((r) => r.valeur!);
+    const v = regles.filter((r) => r.mesure === m && r.valeur !== null && Number.isFinite(r.valeur) && r.valeur >= BORNES[m][0] && r.valeur <= BORNES[m][1]).map((r) => r.valeur!).filter((x, _, l) => m !== "m2_par_place_activite" || x > 0 || l.every((y) => y === 0));
     if (v.length) return [m, { valeur: MESURES[m].sens === "max" ? Math.min(...v) : Math.max(...v), origine: "reglement" }];
     const h = (lu ? DE_BASE : SUPPOSEES)[m];
     return [m, h === undefined ? { valeur: null, origine: "libre" } : { valeur: h, origine: "hypothese" }];
@@ -45,7 +45,11 @@ export function calculer(t: Terrain, r: Regles, idee: Idee, demolir: boolean, pr
   const alertes: string[] = [];
   const garde = demolir ? [] : t.bati.filter((b) => b.surTerrain).map((b) => b.contour);
   const polygones = t.parcelles.flatMap((p) => p.polygones);
-  const recul = (voie: boolean) => (voie ? r.recul_voie_m.valeur : r.recul_limites_m.valeur) ?? 0;
+  // La grille avance par demi-mètres : un quart de mètre de marge pour que le bord du bâtiment, et pas le centre du carreau, respecte le recul
+  const recul = (voie: boolean) => { const v = (voie ? r.recul_voie_m.valeur : r.recul_limites_m.valeur) ?? 0; return v > 0 ? v + 0.25 : 0; };
+  const rues = t.limites.filter((l) => l.voie);
+  const depuisRue = (p: Pt) => (rues.length ? Math.min(...rues.map((l) => distanceSegment(p, l.a, l.b))) : 0);
+  const profondeur = r.profondeur_max_m?.valeur ?? Infinity;
   const ecart = Math.max(4, r.distance_batiments_m.valeur ?? 0);
 
   const empriseGardee = garde.reduce((s, c) => s + Math.abs(c.reduce((q, p, i) => { const n = c[(i + 1) % c.length]!; return q + p[0] * n[1] - n[0] * p[1]; }, 0) / 2), 0);
@@ -55,7 +59,7 @@ export function calculer(t: Terrain, r: Regles, idee: Idee, demolir: boolean, pr
   const cible = possible * (borne(idee.part_emprise_pct, 10, 100) / 100);
 
   const axe = axeDe(t.limites);
-  const zone = new Implantation(t, axe, (p) => dans(p, polygones) && t.limites.every((l) => distanceSegment(p, l.a, l.b) >= recul(l.voie)) && garde.every((c) => distanceContour(p, c) >= ecart));
+  const zone = new Implantation(t, axe, (p) => dans(p, polygones) && t.limites.every((l) => distanceSegment(p, l.a, l.b) >= recul(l.voie)) && depuisRue(p) <= profondeur && garde.every((c) => distanceContour(p, c) >= ecart), depuisRue);
   const batiments: Scenario["batiments"] = [];
   let reste = cible, plein = false;
   const maisons = idee.type === "maisons";
@@ -77,7 +81,7 @@ export function calculer(t: Terrain, r: Regles, idee: Idee, demolir: boolean, pr
   const surfaceActivite = sdp * partActivite * HYPOTHESES.habitable.activite;
   const shab = sdp * (1 - partActivite) * HYPOTHESES.habitable[idee.type];
   const logements = !habitat ? 0 : maisons ? batiments.length : Math.floor(shab / taille);
-  const placesRequises = Math.ceil(logements * (r.stationnement_par_logement.valeur ?? 0) + (surfaceActivite > 0 ? surfaceActivite / (r.m2_par_place_activite.valeur ?? 50) : 0));
+  const placesRequises = Math.ceil(logements * (r.stationnement_par_logement.valeur ?? 0) + (surfaceActivite > 0 && r.m2_par_place_activite.valeur !== 0 ? surfaceActivite / (r.m2_par_place_activite.valeur ?? 50) : 0));
 
   // Parking au sol sur ce qui reste, en gardant la part d'espaces verts
   const solDisponible = Math.max(0, plafondVert - empriseGardee - empriseNeuve);
@@ -96,7 +100,7 @@ export function calculer(t: Terrain, r: Regles, idee: Idee, demolir: boolean, pr
   const vert = Math.max(0, t.surface - empriseGardee - empriseNeuve - pose);
 
   if (!batiments.length) alertes.push("Aucun bâtiment ne tient sur ce terrain avec ces reculs.");
-  else if (plein && empriseNeuve < cible * 0.75) alertes.push("Les reculs et la forme du terrain limitent l'emprise au sol plus que la règle elle-même.");
+  else if (plein && empriseNeuve < cible * 0.75) alertes.push("Ce sont les règles d'implantation et la forme du terrain qui limitent la taille du bâtiment au sol.");
   if (niveaux < Math.round(idee.niveaux)) alertes.push(`Hauteur ramenée à ${niveaux} niveau${niveaux > 1 ? "x" : ""} pour respecter le règlement.`);
   if (placesSol < placesRequises) alertes.push(`${placesRequises - placesSol} place${placesRequises - placesSol > 1 ? "s" : ""} de parking à trouver en sous-sol, ou programme à réduire.`);
 
