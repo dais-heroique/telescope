@@ -53,7 +53,6 @@ function recolor(l) {
   return { ...keep, ...p };
 }
 
-const FONT = "Source Sans Pro";
 function label(l) {
   const sl = l["source-layer"], id = l.id;
   const { "text-field": f, "text-size": s, "text-max-width": mw, "symbol-placement": pl, "symbol-spacing": sp } = l.layout;
@@ -86,4 +85,4 @@ for (const l of src.layers) {
   under.push({ ...base, type: l.type, ...(layout ? { layout } : {}), paint: recolor(l) });
 }
 writeFileSync(new URL("../../src/config/basemap/clair.json", import.meta.url), JSON.stringify({ under, labels }));
-console.log(under.length, "couches de fond,", labels.length, "couches de noms", FONT ? "" : "");
+console.log(under.length, "couches de fond,", labels.length, "couches de noms");

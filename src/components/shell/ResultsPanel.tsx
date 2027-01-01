@@ -9,19 +9,26 @@ import { useOffre } from "@/components/offres/contexte";
 import { ReserveDialog, type Reservee } from "@/components/offres/ReserveDialog";
 import { couvre, type Plan } from "@/config/offres";
 import { Button } from "@/components/ui/button";
+import { Fenetre } from "@/components/ui/fenetre";
 import { DpeChip } from "@/components/parcelle/DpeChip";
 import { ClustersDialog } from "@/components/promoteurs/ClustersDialog";
 import { MailDialog } from "@/components/courriers/MailDialog";
 import { crm, useCrmMutation } from "@/components/crm/hooks";
+import { avis } from "@/lib/avis";
+import { appel, envoi, telecharger } from "@/lib/client";
 import { EXPORT_COLUMNS } from "@/lib/export-columns";
+import { useAction } from "@/lib/hooks";
 import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
 import type { ListRow } from "@/lib/server/search";
 import { SORT_LABELS, type SortKey } from "@/lib/server/search-types";
-import { DATA_ZOOM } from "@/config/layers";
+import { DATA_ZOOM, SCORE_BINS } from "@/config/layers";
 import { encodeFilters, USAGE_LABELS } from "@/lib/filters";
 import { useUi } from "@/lib/store";
 
 interface Res { rows: ListRow[]; total: number; truncated: boolean; tooWide: boolean }
+
+/** Même couleur que sur la carte pour un même score. */
+const couleurScore = (v: number) => (SCORE_BINS.findLast((b) => v >= b.from) ?? SCORE_BINS[0]!).color;
 
 /** Paramètres de recherche partagés par la liste et l'export (zone dessinée, sinon emprise de la carte). */
 export function useSearchScope() {
@@ -33,29 +40,10 @@ export function useSearchScope() {
 
 function ExportDialog({ body, onClose }: { body: Record<string, unknown>; onClose: () => void }) {
   const [cols, setCols] = useState<Set<string>>(new Set(EXPORT_COLUMNS.filter((c) => c.default).map((c) => c.key)));
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState("");
-  async function run(format: "csv" | "xlsx") {
-    setBusy(format);
-    setErr("");
-    const r = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, format, columns: [...cols] }) });
-    if (!r.ok) {
-      setErr(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Export impossible");
-      setBusy(null);
-      return;
-    }
-    const blob = await r.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `conforva-export.${format}`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setBusy(null);
-  }
+  const { enCours: busy, lancer } = useAction();
+  const run = (format: "csv" | "xlsx") => void lancer(format, () => telecharger("/api/export", `conforva-export.${format}`, envoi("POST", { ...body, format, columns: [...cols] })));
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onMouseDown={onClose}>
-      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-xl border bg-popover p-4 shadow-2xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Exporter la sélection">
-        <h2 className="text-base font-semibold">Exporter la sélection</h2>
+    <Fenetre titre="Exporter la sélection" large="max-w-md" onClose={onClose}>
         <p className="mb-3 text-xs text-muted-foreground">Jusqu&apos;à 100 000 lignes. Aucune donnée nominative de particulier n&apos;est exportée.</p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1">
           {EXPORT_COLUMNS.map((c) => (
@@ -64,30 +52,25 @@ function ExportDialog({ body, onClose }: { body: Record<string, unknown>; onClos
             </label>
           ))}
         </div>
-        {err && <p className="mt-2 text-sm text-destructive">{err}</p>}
+        {busy && <p role="status" className="mt-2 text-xs text-muted-foreground">Une grande sélection peut prendre une minute.</p>}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Fermer</Button>
           <Button variant="outline" disabled={!!busy || !cols.size} onClick={() => run("csv")}>{busy === "csv" ? <Loader2 className="animate-spin" /> : <Download />} CSV</Button>
           <Button disabled={!!busy || !cols.size} onClick={() => run("xlsx")}>{busy === "xlsx" ? <Loader2 className="animate-spin" /> : <Download />} Excel</Button>
         </div>
-      </div>
-    </div>
+    </Fenetre>
   );
 }
 
 /** Requête de recherche partagée (liste + compteur de l'onglet Filtres) : même clé → un seul appel réseau. */
 export function useSearchResults() {
   const { body, scope, zone } = useSearchScope();
-  const query = useQuery({
+  const query = useQuery<Res>({
     queryKey: ["search", body],
     enabled: !!body,
     placeholderData: (prev) => prev,
     retry: 1,
-    queryFn: async () => {
-      const r = await fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, limit: 500, offset: 0 }) });
-      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "Erreur de recherche.");
-      return (await r.json()) as Res;
-    },
+    queryFn: ({ signal }) => appel<Res>("/api/search", { ...envoi("POST", { ...body, limit: 500, offset: 0 }), signal }),
   });
   return { query, body, scope, zone };
 }
@@ -101,15 +84,11 @@ export function useMatchCount(): { text: string; loading: boolean } {
   const { filters, zone, viewport } = useUi();
   const bbox = viewport?.bbox.map((v) => v.toFixed(3)).join(",");
   const f = encodeFilters(filters);
-  const wide = useQuery({
+  const wide = useQuery<number | null>({
     queryKey: ["compte", bbox, f],
     enabled: !zone && !!bbox && !!f && (viewport?.zoom ?? 0) >= DATA_ZOOM,
     placeholderData: (prev) => prev,
-    queryFn: async () => {
-      const r = await fetch(`/api/compte?bbox=${bbox}&f=${f}`);
-      if (!r.ok) throw new Error("comptage impossible");
-      return ((await r.json()) as { total: number | null }).total;
-    },
+    queryFn: ({ signal }) => appel<{ total: number | null }>(`/api/compte?bbox=${bbox}&f=${f}`, { signal }).then((r) => r.total),
   });
   const where = zone ? "dans la zone dessinée" : "dans la vue";
   const say = (n: number, more = false) => (n === 0 ? `Aucun bien ${where}` : `${n.toLocaleString("fr-FR")}${more ? " ou plus" : ""} bien${n > 1 ? "s" : ""} ${where}`);
@@ -148,7 +127,7 @@ export function ResultsPanel() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs">
           {q.isFetching ? <Loader2 className="inline size-3 animate-spin" /> : null}{" "}
-          {q.data?.tooWide ? "Zone trop large : rapprochez-vous un peu" : <><strong>{q.data?.total ?? 0}</strong>{q.data?.truncated ? "+" : ""} bien(s){zone ? " dans la zone" : " dans la vue"}</>}
+          {!q.data ? (q.isFetching ? "Recherche en cours…" : "") : q.data.tooWide ? "Zone trop large : rapprochez-vous un peu" : <><strong>{q.data.total.toLocaleString("fr-FR")}</strong>{q.data.truncated ? " ou plus," : ""} bien{q.data.total > 1 ? "s" : ""}{zone ? " dans la zone" : " dans la vue"}</>}
         </p>
         <div className="flex gap-1">
           <Button size="sm" variant="outline" onClick={avec("avance", "Courriers aux propriétaires", () => setMailing(true))} disabled={!q.data?.total} title="Courriers aux propriétaires (500 max)"><Mail /> Courriers</Button>
@@ -162,7 +141,7 @@ export function ResultsPanel() {
         <Button asChild size="sm" variant="ghost"><Link href="/etudes"><BarChart3 /> Étude de cette zone</Link></Button>
       )}
       {zone && (
-        <Button size="sm" variant="ghost" onClick={() => { const name = prompt("Nom du secteur de prospection ?"); if (name?.trim()) saveSector.mutate({ name: name.trim(), polygon: zone }); }}>Enregistrer cette zone comme secteur</Button>
+        <Button size="sm" variant="ghost" onClick={() => { const name = prompt("Nom du secteur de prospection ?"); if (name?.trim()) saveSector.mutate({ name: name.trim(), polygon: zone }, { onSuccess: () => avis("Secteur enregistré.", true) }); }}>Enregistrer cette zone comme secteur</Button>
       )}
       <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-8 rounded-md border bg-card px-2 text-xs" aria-label="Trier par">
         {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>Tri : {l}</option>)}
@@ -181,7 +160,7 @@ export function ResultsPanel() {
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-medium">{r.adresse ?? `${r.insee} · ${r.section} ${r.numero}`}</span>
-                  {r.score !== null && <span className="shrink-0 rounded px-1.5 text-xs font-bold text-white" style={{ background: r.score >= 70 ? "#c1121f" : r.score >= 40 ? "#e07a1f" : "#6b8e5a" }}>{r.score}</span>}
+                  {r.score !== null && <span title={`Probabilité de vente : ${r.score} sur 100`} className={`shrink-0 rounded px-1.5 text-xs font-bold ${r.score >= 45 ? "text-white" : "text-[#3d1020]"}`} style={{ background: couleurScore(r.score) }}>{r.score}</span>}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
                   <span>{fmtM2(r.contenance)}</span>
@@ -200,6 +179,7 @@ export function ResultsPanel() {
             );
           })}
         </div>
+        {q.data && q.data.total > rows.length && rows.length > 0 && <p className="p-2 text-xs text-muted-foreground">Les {rows.length} premiers biens sont affichés. Exportez la sélection pour les avoir tous.</p>}
       </div>
       {reserve && <ReserveDialog {...reserve} onClose={() => setReserve(null)} />}
       {clusters && body && <ClustersDialog body={body} onClose={() => setClusters(false)} />}

@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, VectorTileSource } from "maplibre-gl";
-import { DATA_ZOOM, DPE_COLORS, OWNER_COLORS, PARCEL_ZOOM, PLU_COLORS, PRIX_BINS, SCORE_BINS, type ThemeId } from "@/config/layers";
+import { COPRO_COLOR, DATA_ZOOM, DPE_COLORS, OWNER_COLORS, PARCEL_ZOOM, PERMIS_COLOR, PLU_COLORS, PRIX_BINS, SCORE_BINS, type ThemeId } from "@/config/layers";
 import type { Basemap } from "@/lib/store";
 import { TILE_SCHEME } from "./tile-protocol";
 import { BASE_LABELS, BASE_UNDER } from "./styles";
@@ -77,7 +77,7 @@ const HEX_COUNT: ExpressionSpecification = ["step", ["get", "n"], "#b4ecca", 3, 
 const PLU_LINE = (k: number): ExpressionSpecification => ["interpolate", ["linear"], ["zoom"], DATA_ZOOM, 0.15 * k, 12, 0.4 * k, 14, 0.95 * k];
 
 export function addConforvaLayers(map: MlMap, filters: string) {
-  // ── Sources PostGIS (tuiles MVT) ──
+  // ── Sources de données (tuiles fabriquées par le serveur) ──
   for (const s of SOURCES) {
     const remote = REMOTE_SRC.includes(s);
     map.addSource(`v-${s}`, {
@@ -200,8 +200,8 @@ export function addConforvaLayers(map: MlMap, filters: string) {
     });
   };
   grouped("dvf", "dvf", "#1f6f95");
-  grouped("permis", "permis", "#0a7d60");
-  grouped("copros", "copros", "#2563eb");
+  grouped("permis", "permis", PERMIS_COLOR);
+  grouped("copros", "copros", COPRO_COLOR);
 
   // ── Réseau électrique (Enedis) : lignes aériennes pleines, souterraines pointillées, postes en points ──
   const line = (id: string, src: Src, color: string, minzoom: number, w0: number, w1: number, dash?: number[]) =>

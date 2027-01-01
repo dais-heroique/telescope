@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Check, FileDown, HelpCircle, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { appel, envoi, telecharger } from "@/lib/client";
 import { planMasse, volumes } from "@/lib/faisabilite/dessin";
 import { AVERTISSEMENT, AVIS, euros, lignes, m2, niveaux, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
 import { MESURES, PROGRAMMES, type Donnees, type Faisabilite, type Resultat, type Scenario } from "@/lib/faisabilite/types";
+import { useAction } from "@/lib/hooks";
 import { DessinSvg } from "./DessinSvg";
 
 const H2 = ({ children }: { children: React.ReactNode }) => <h2 className="titre text-2xl font-bold">{children}</h2>;
@@ -124,7 +126,6 @@ function Resultats({ e, r, d }: { e: Faisabilite; r: Resultat; d: Donnees }) {
 
 export function Rapport({ id }: { id: string }) {
   const router = useRouter();
-  const [pdf, setPdf] = useState<"" | "en_cours" | "echec">("");
   const [confirme, setConfirme] = useState(false);
   const q = useQuery({
     queryKey: ["faisabilite", id],
@@ -137,21 +138,9 @@ export function Rapport({ id }: { id: string }) {
     retry: 1,
   });
   const e = q.data;
-  async function telecharger() {
-    setPdf("en_cours");
-    const r = await fetch(`/api/faisabilite/${id}/pdf`).catch(() => null);
-    if (!r?.ok) return setPdf("echec");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(await r.blob());
-    a.download = `faisabilite-${e?.titre.replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60)}.pdf`;
-    a.click();
-    setPdf("");
-  }
-  async function supprimer() {
-    if (!confirme) return setConfirme(true);
-    const r = await fetch(`/api/faisabilite/${id}`, { method: "DELETE" });
-    if (r.ok) router.push("/faisabilite");
-  }
+  const { enCours, lancer } = useAction();
+  const pdf = () => lancer("pdf", () => telecharger(`/api/faisabilite/${id}/pdf`, `faisabilite-${e?.titre.replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60)}.pdf`));
+  const supprimer = () => (confirme ? void lancer("supprimer", async () => { await appel(`/api/faisabilite/${id}`, envoi("DELETE")); router.push("/faisabilite"); }) : setConfirme(true));
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-6">
       <Link href="/faisabilite" className="text-sm text-muted-foreground hover:underline">← Études de faisabilité</Link>
@@ -166,12 +155,12 @@ export function Rapport({ id }: { id: string }) {
             </div>
             {e.statut !== "en_cours" && (
               <div className="flex gap-2">
-                {e.statut === "termine" && <Button onClick={telecharger} disabled={pdf === "en_cours"}>{pdf === "en_cours" ? <Loader2 className="animate-spin" /> : <FileDown />} Télécharger le PDF</Button>}
+                {e.statut === "termine" && <Button onClick={pdf} disabled={!!enCours}>{enCours === "pdf" ? <Loader2 className="animate-spin" /> : <FileDown />} Télécharger le PDF</Button>}
                 <Button variant="outline" onClick={supprimer} onBlur={() => setConfirme(false)}><Trash2 /> {confirme ? "Confirmer" : "Supprimer"}</Button>
               </div>
             )}
           </div>
-          {pdf === "echec" && <p role="alert" className="mt-3 text-sm text-destructive">Le PDF n&apos;a pas pu être préparé. Réessayez.</p>}
+
           <div className="mt-8">
             {e.statut === "en_cours" && <div role="status" className="rounded-lg border bg-card p-6"><p className="flex items-center gap-3 font-medium"><Loader2 className="size-5 animate-spin text-beacon" /> {e.etape ?? "Préparation"}…</p><p className="mt-2 text-sm text-muted-foreground">Comptez une à quatre minutes. Vous pouvez quitter cette page : l&apos;étude vous attendra dans votre liste.</p></div>}
             {e.statut === "erreur" && <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-6"><p role="alert">{e.erreur}</p><Button asChild className="mt-4"><Link href="/faisabilite">Refaire une étude</Link></Button></div>}

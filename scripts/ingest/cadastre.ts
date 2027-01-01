@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
 import { cachePath, download } from "./lib/download";
 import { db, trackRun } from "./lib/db";
-import { parseIdu } from "./lib/parsers";
+import { parseIdu } from "../../src/lib/data/parsers";
 
 /**
  * Cadastre Etalab : parcelles GeoJSON du département (une Feature par ligne → lecture en flux, mémoire constante).

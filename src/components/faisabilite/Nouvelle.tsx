@@ -10,6 +10,8 @@ import { FormError, useSubmit } from "@/components/auth/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FAISABILITES_ESSAI } from "@/config/offres";
+import { avis } from "@/lib/avis";
+import { appel } from "@/lib/client";
 import { COULEURS } from "@/lib/faisabilite/dessin";
 import { emprise } from "@/lib/faisabilite/geometrie";
 import { MAX_PARCELLES, PROGRAMMES, type FaisabiliteResume, type Programme, type Terrain } from "@/lib/faisabilite/types";
@@ -82,7 +84,7 @@ export function Nouvelle({ depart, prete }: { depart: string[]; prete: boolean }
     if (q.trim().length < 3) return setHits([]);
     const annule = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/geocode?q=${encodeURIComponent(q.trim())}`, { signal: annule.signal }).then((r) => r.json()).then((j: { hits: GeocodeHit[] }) => setHits(j.hits.filter((h) => h.kind !== "municipality"))).catch(() => undefined);
+      appel<{ hits: GeocodeHit[] }>(`/api/geocode?q=${encodeURIComponent(q.trim())}`, { signal: annule.signal }).then((j) => setHits(j.hits.filter((h) => h.kind !== "municipality")), (e: Error) => { if (!annule.signal.aborted) avis(e.message); });
     }, 250);
     return () => { clearTimeout(t); annule.abort(); };
   }, [q]);

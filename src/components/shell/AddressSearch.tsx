@@ -4,17 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Landmark, MapPin, Search, SquareDashed } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { appel } from "@/lib/client";
+import { useDebounced } from "@/lib/hooks";
 import { useUi } from "@/lib/store";
 import type { GeocodeHit } from "@/app/api/geocode/route";
-
-function useDebounced<T>(value: T, ms = 200) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 const ICONS = { address: MapPin, municipality: Landmark, parcel: SquareDashed } as const;
 
@@ -26,14 +19,19 @@ export function AddressSearch() {
   const fly = useUi((s) => s.fly);
   const select = useUi((s) => s.select);
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, error } = useQuery({
     queryKey: ["geocode", dq],
     enabled: dq.length >= 3,
-    queryFn: async ({ signal }) => {
-      const r = await fetch(`/api/geocode?q=${encodeURIComponent(dq)}`, { signal });
-      return ((await r.json()) as { hits: GeocodeHit[] }).hits;
-    },
+    queryFn: ({ signal }) => appel<{ hits: GeocodeHit[] }>(`/api/geocode?q=${encodeURIComponent(dq)}`, { signal }).then((r) => r.hits),
   });
+  // Entrée avant l'arrivée des réponses : on attend celles de ce qui vient d'être tapé
+  const [valider, setValider] = useState(false);
+  useEffect(() => {
+    if (!valider || dq !== q.trim() || isFetching) return;
+    setValider(false);
+    if (data?.[0]) pick(data[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valider, dq, q, isFetching, data]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -55,10 +53,11 @@ export function AddressSearch() {
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
+          setValider(false);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onKeyDown={(e) => e.key === "Enter" && data?.[0] && pick(data[0])}
+        onKeyDown={(e) => e.key === "Enter" && q.trim().length >= 3 && setValider(true)}
         placeholder="Adresse, commune ou parcelle…"
         title="Ex. : 12 rue de la Paix Annecy · Annecy · 74010 000 AB 0123"
         className="pl-8"
@@ -70,6 +69,7 @@ export function AddressSearch() {
       {open && dq.length >= 3 && (
         <ul className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-lg border bg-popover p-1 text-sm shadow-lg" role="listbox">
           {isFetching && !data && <li className="px-3 py-2 text-muted-foreground">Recherche…</li>}
+          {error && !isFetching && <li role="alert" className="px-3 py-2 text-destructive">{error.message}</li>}
           {data?.length === 0 && <li className="px-3 py-2 text-muted-foreground">Aucun résultat</li>}
           {data?.map((h, i) => {
             const Icon = ICONS[h.kind] ?? Building2;

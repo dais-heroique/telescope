@@ -7,7 +7,7 @@ import { useUi, type DrawMode } from "@/lib/store";
 const TOOLS: { mode: Exclude<DrawMode, null>; label: string; icon: typeof Circle; hint: string }[] = [
   { mode: "polygon", label: "Polygone", icon: Pentagon, hint: "Cliquez pour placer les sommets ; cliquez le 1er point ou Entrée pour terminer" },
   { mode: "circle", label: "Cercle", icon: Circle, hint: "Cliquez le centre puis un point du rayon" },
-  { mode: "isochrone", label: "Isochrone", icon: Clock, hint: "Cliquez un point de départ" },
+  { mode: "isochrone", label: "Temps de trajet", icon: Clock, hint: "Cliquez un point de départ : la zone couvre ce qui se rejoint dans ce temps" },
 ];
 
 export function DrawToolbar() {

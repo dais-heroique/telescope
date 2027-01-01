@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const refus = await garde();
   if (refus) return refus;
   const p = q.safeParse(Object.fromEntries(req.nextUrl.searchParams));
-  if (!p.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
+  if (!p.success) return NextResponse.json({ error: "Cette demande n'est pas valable." }, { status: 400 });
   const { lon, lat, mode, minutes } = p.data;
   try {
     const geometry = await cached(`iso:${lon.toFixed(4)},${lat.toFixed(4)}:${mode}:${minutes}`, 30 * 86400, async () => {
@@ -27,6 +27,6 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({ geometry });
   } catch {
-    return NextResponse.json({ error: "isochrone indisponible" }, { status: 502 });
+    return NextResponse.json({ error: "Le calcul du temps de trajet ne répond pas. Réessayez dans un instant." }, { status: 502 });
   }
 }

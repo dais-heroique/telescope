@@ -7,6 +7,9 @@ import { DATA_ZOOM, PARCEL_ZOOM } from "@/config/layers";
 import { baseStyle } from "@/lib/map/styles";
 import { loadTile, TILE_SCHEME } from "@/lib/map/tile-protocol";
 import { useAcces } from "@/components/offres/contexte";
+import { nomCourt } from "@/lib/auth/rules";
+import { avis } from "@/lib/avis";
+import { appel } from "@/lib/client";
 import { empriseDep } from "@/lib/geo/departements";
 import { addConforvaLayers, addMasque, setCleTuiles, setGeoJson, setConforvaTiles, syncConforvaLayers } from "@/lib/map/conforva-layers";
 import { circlePolygon, haversine } from "@/lib/parcelle/geo";
@@ -158,15 +161,19 @@ export default function MapView() {
       if (draw.pts.length >= 3) useUi.getState().setZone({ type: "Polygon", coordinates: [[...draw.pts, draw.pts[0]]] });
       resetDraw();
     };
+    const pushZone = (z: GeoJSON.Polygon | null) => setGeoJson(map, "zone", { type: "FeatureCollection", features: z ? [{ type: "Feature", properties: {}, geometry: z }] : [] });
+    // Pendant un dessin, le curseur reste une croix quoi que survole la souris
+    let occupe = false;
+    const curseur = (c: string) => { map.getCanvas().style.cursor = occupe ? "progress" : useUi.getState().drawMode ? "crosshair" : c; };
     const pushSectors = (secs: ReturnType<typeof useUi.getState>["sectors"]) =>
       setGeoJson(map, "sectors", {
         type: "FeatureCollection",
-        features: secs.map((x) => ({ type: "Feature", properties: { color: x.color, label: `${x.name}${x.assignedTo ? ` · ${x.assignedTo.split("@")[0]}` : ""}` }, geometry: x.polygon })),
+        features: secs.map((x) => ({ type: "Feature", properties: { color: x.color, label: `${x.name}${x.assignedTo ? ` · ${nomCourt(x.assignedTo)}` : ""}` }, geometry: x.polygon })),
       });
     const unsubDraw = useUi.subscribe((s, prev) => {
       if (s.drawMode !== prev.drawMode) {
         resetDraw();
-        map.getCanvas().style.cursor = s.drawMode ? "crosshair" : "";
+        curseur("");
         if (s.drawMode) map.doubleClickZoom.disable();
         else map.doubleClickZoom.enable();
       }
@@ -174,7 +181,7 @@ export default function MapView() {
       if (s.sectors !== prev.sectors && readyRef.current) pushSectors(s.sectors);
       if (s.leftOpen !== prev.leftOpen) setTimeout(() => map.resize(), 50);
       if (s.zone !== prev.zone && readyRef.current) {
-        setGeoJson(map, "zone", { type: "FeatureCollection", features: s.zone ? [{ type: "Feature", properties: {}, geometry: s.zone }] : [] });
+        pushZone(s.zone);
         if (s.zone && !prev.zone) {
           const pts = s.zone.coordinates[0];
           const b = new maplibregl.LngLatBounds(pts[0] as [number, number], pts[0] as [number, number]);
@@ -184,12 +191,15 @@ export default function MapView() {
       }
     });
     const onKey = (e: KeyboardEvent) => {
-      const dm = useUi.getState().drawMode;
-      if (!dm) return;
-      if (e.key === "Escape") useUi.getState().setDrawMode(null);
-      if (e.key === "Enter" && dm === "polygon") finishPolygon();
+      const { drawMode: dm, paletteOpen } = useUi.getState();
+      if (!dm || paletteOpen) return;
+      if (e.key === "Escape") {
+        e.stopPropagation(); // le dessin s'arrête, la fiche ouverte reste
+        useUi.getState().setDrawMode(null);
+      }
+      if (e.key === "Enter" && dm === "polygon" && !(e.target as Element).closest?.("input, textarea, select, button, a")) finishPolygon();
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     // Double-clic = terminer le polygone (le 2ᵉ clic du double-clic a ajouté un doublon qu'on retire)
     map.on("dblclick", () => {
       if (useUi.getState().drawMode !== "polygon") return;
@@ -220,14 +230,18 @@ export default function MapView() {
           resetDraw();
         }
       } else if (dm === "isochrone") {
+        if (occupe) return;
         const { mode, minutes } = useUi.getState().iso;
-        map.getCanvas().style.cursor = "progress";
+        occupe = true;
+        curseur("");
         try {
-          const r = await fetch(`/api/isochrone?lon=${here[0]}&lat=${here[1]}&mode=${mode}&minutes=${minutes}`);
-          if (r.ok) useUi.getState().setZone(((await r.json()) as { geometry: GeoJSON.Polygon }).geometry);
-          else alert("Isochrone indisponible pour le moment.");
+          const r = await appel<{ geometry: GeoJSON.Polygon }>(`/api/isochrone?lon=${here[0]}&lat=${here[1]}&mode=${mode}&minutes=${minutes}`);
+          if (useUi.getState().drawMode === "isochrone") useUi.getState().setZone(r.geometry); // sauf si l'outil a été quitté entre-temps
+        } catch (err) {
+          avis((err as Error).message);
         } finally {
-          map.getCanvas().style.cursor = useUi.getState().drawMode ? "crosshair" : "";
+          occupe = false;
+          if (mapRef.current === map) curseur("");
         }
       }
     };
@@ -239,13 +253,14 @@ export default function MapView() {
       sync();
       pushViewport();
       pushSectors(useUi.getState().sectors);
+      pushZone(useUi.getState().zone);
     });
 
     // Survol des parcelles (états de feature : pas de re-rendu de tuile)
     let hoverId: string | null = null;
     const hoverSource = (idu: string) => ({ source: "pci", sourceLayer: "parcelle", id: idu });
     const onMove = (e: MapLayerMouseEvent) => {
-      map.getCanvas().style.cursor = "pointer";
+      curseur("pointer");
       const id = e.features?.[0]?.properties?.idu as string | undefined;
       if (!id || id === hoverId) return;
       if (hoverId) map.setFeatureState(hoverSource(hoverId), { hover: false });
@@ -254,7 +269,7 @@ export default function MapView() {
     };
     map.on("mousemove", "parcelles-fill", onMove);
     map.on("mouseleave", "parcelles-fill", () => {
-      map.getCanvas().style.cursor = "";
+      curseur("");
       if (hoverId) map.setFeatureState(hoverSource(hoverId), { hover: false });
       hoverId = null;
     });
@@ -287,17 +302,17 @@ export default function MapView() {
     map.on("mousemove", "mosaique-fill", (e) => {
       const f = e.features?.[0];
       if (!f || useUi.getState().drawMode || pluId) return void hexTip.remove();
-      map.getCanvas().style.cursor = "pointer";
+      curseur("pointer");
       const t = sectorText(f.properties);
       hexTip.setLngLat(e.lngLat).setDOMContent(popupContent(t.title, t.lines)).addTo(map);
     });
     map.on("mouseleave", "mosaique-fill", () => {
-      map.getCanvas().style.cursor = useUi.getState().drawMode ? "crosshair" : "";
+      curseur("");
       hexTip.remove();
     });
     for (const l of ["dvf-circles", "permis-circles", "copros-circles", "dvf-groups", "permis-groups", "copros-groups"]) {
-      map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
+      map.on("mouseenter", l, () => curseur("pointer"));
+      map.on("mouseleave", l, () => curseur(""));
     }
 
     // Clic : points d'intérêt d'abord (popup), sinon parcelle (fiche)
@@ -347,7 +362,8 @@ export default function MapView() {
 
     return () => {
       unsubDraw();
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
+      useUi.getState().setDrawMode(null);
       clearTimeout(vpTimer);
       map.remove();
       mapRef.current = null;
@@ -370,7 +386,9 @@ export default function MapView() {
 
   const flyTo = useUi((s) => s.flyTo);
   useEffect(() => {
-    if (flyTo && mapRef.current) mapRef.current.flyTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom ?? 17, speed: 1.6, essential: true });
+    if (!flyTo || !mapRef.current) return;
+    mapRef.current.flyTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom ?? 17, speed: 1.6, essential: true });
+    useUi.setState({ flyTo: null }); // déplacement fait : il ne se rejoue pas en revenant sur la carte
   }, [flyTo]);
 
   // MapLibre impose `position: relative` sur son conteneur : on l'enveloppe dans un bloc absolu.

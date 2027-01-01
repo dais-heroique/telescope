@@ -30,6 +30,7 @@ export default function Page() {
       <p>{EDITEUR.email ? <>Pour consulter ou corriger vos données, écrivez à <a href={`mailto:${EDITEUR.email}`}>{EDITEUR.email}</a>. </> : null}Vous pouvez aussi saisir la <a href="https://www.cnil.fr">CNIL</a>.</p>
       <h2>Personnes citées dans les données immobilières</h2>
       <p>Conforva n&apos;affiche pas le nom des propriétaires particuliers. Seuls apparaissent les sociétés et organismes, d&apos;après un fichier publié par l&apos;administration fiscale.</p>
+      <p>Pour une société, la fiche montre aussi ses dirigeants et ses annonces légales, tels que les publient l&apos;annuaire des entreprises de l&apos;État et le BODACC. Ces noms sont lus au moment de l&apos;affichage : nous ne les enregistrons pas et ils ne figurent dans aucun export.</p>
     </PageTexte>
   );
 }

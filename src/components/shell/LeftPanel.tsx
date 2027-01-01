@@ -15,10 +15,10 @@ const BASEMAPS: { id: Basemap; label: string; icon: typeof MapIcon }[] = [
 ];
 
 export function LeftPanel() {
-  const { leftTab, setLeftTab, filters, zone } = useUi();
+  const { leftTab, setLeftTab, filters, zone, leftOpen } = useUi();
   const n = Object.keys(filters).length;
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-hidden border-r bg-card p-3" aria-label="Recherche, filtres, carte et résultats">
+    <aside className={`flex w-80 max-w-[88vw] shrink-0 flex-col gap-3 overflow-hidden border-r bg-card p-3 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-xl ${leftOpen === null ? "max-md:hidden" : ""}`} aria-label="Recherche, filtres, carte et résultats">
       <AddressSearch />
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 text-xs font-medium">
         {([["filtres", `Filtres${n ? ` (${n})` : ""}`], ["carte", "Carte"], ["resultats", zone ? "Liste · zone" : "Liste"]] as const).map(([k, l]) => (

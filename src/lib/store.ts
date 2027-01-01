@@ -41,7 +41,8 @@ interface UiState {
   sort: SortKey;
   leftTab: LeftTab;
   finishNonce: number;
-  leftOpen: boolean;
+  /** `null` : au choix de l'écran, c'est-à-dire ouvert sur un ordinateur et fermé sur un téléphone. */
+  leftOpen: boolean | null;
   sectors: { id: string; name: string; polygon: GeoJSON.Polygon; color: string; assignedTo: string | null }[];
   basemap: Basemap;
   layers: Record<string, boolean>;
@@ -83,7 +84,7 @@ export const useUi = create<UiState>((set) => ({
   sort: "score",
   leftTab: "filtres",
   finishNonce: 0,
-  leftOpen: true,
+  leftOpen: null,
   sectors: [],
   basemap: "plan",
   layers: layersFor("habitation"),
@@ -103,10 +104,11 @@ export const useUi = create<UiState>((set) => ({
   setLeftTab: (leftTab) => set({ leftTab }),
   finishDraw: () => set((s) => ({ finishNonce: s.finishNonce + 1 })),
   setSectors: (sectors) => set({ sectors }),
-  toggleLeft: () => set((s) => ({ leftOpen: !s.leftOpen })),
+  toggleLeft: () => set((s) => ({ leftOpen: s.leftOpen === null ? matchMedia("(max-width: 767px)").matches : !s.leftOpen })),
   setBasemap: (basemap) => set({ basemap }),
   toggleLayer: (id) => set((s) => ({ layers: { ...s.layers, [id]: !s.layers[id] } })),
   select: (selected) => set({ selected }),
-  fly: (lng, lat, zoom = 17) => set({ flyTo: { lng, lat, zoom, nonce: Date.now() } }),
+  // sur un téléphone, le panneau laisse voir la carte qui se déplace
+  fly: (lng, lat, zoom = 17) => set((s) => ({ flyTo: { lng, lat, zoom, nonce: Date.now() }, leftOpen: s.leftOpen && null })),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
 }));

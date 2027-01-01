@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
   try {
     filters = parseFilters(req.nextUrl.searchParams.get("f"));
   } catch {
-    return NextResponse.json({ error: "filtres invalides" }, { status: 400 });
+    return NextResponse.json({ error: "Ces filtres ne sont pas valables." }, { status: 400 });
   }
   try {
     const l = layer as TileLayer;
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
     if (e instanceof ScopeTooWide || e instanceof HorsZone) return vide();
     if (e instanceof ScopeBusy) return new NextResponse(null, { status: 503, headers: { "Retry-After": "2" } });
     console.error("tile error", layer, zi, xi, yi, e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
+    return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
   }
   });
 }

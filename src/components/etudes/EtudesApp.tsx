@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { appel, envoi, telecharger } from "@/lib/client";
 import type { Etude } from "@/lib/etude-types";
+import { useAction, useDebounced } from "@/lib/hooks";
 import { useUi } from "@/lib/store";
 import type { GeocodeHit } from "@/app/api/geocode/route";
 
-type Scope = { insee: string; label: string } | { polygon: GeoJSON.Polygon; label: string };
+type Scope = { insee: string } | { polygon: GeoJSON.Polygon };
 const n = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("fr-FR"));
 
 function Bars({ rows }: { rows: { label: string; v: number; text: string }[] }) {
@@ -36,15 +38,15 @@ function Report({ e }: { e: Etude }) {
         {[["Ventes (DVF)", n(e.transactions.total)], ["Parcelles bâties", n(e.parcelles.baties)], ["Autorisations", n(e.permis.total)], ["Habitants", n(e.population?.population)]].map(([k, v]) => <div key={k} className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-xl font-bold">{v}</p></div>)}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <section><h3 className="mb-2 text-sm font-semibold">Prix médian au m² — maisons</h3><Bars rows={price("maison")} /></section>
-        <section><h3 className="mb-2 text-sm font-semibold">Prix médian au m² — appartements</h3><Bars rows={price("appartement")} /></section>
-        <section><h3 className="mb-2 text-sm font-semibold">Transactions par type</h3><Bars rows={e.transactions.byType.map((t) => ({ label: t.type.replace("Local industriel. commercial ou assimilé", "Local pro"), v: t.n, text: `${n(t.n)}${t.median ? ` · ${n(t.median)} €/m²` : ""}` }))} /></section>
-        <section><h3 className="mb-2 text-sm font-semibold">Durée de détention (parcelles bâties)</h3><Bars rows={e.detention.map((d) => ({ label: d.label, v: d.n, text: n(d.n) }))} /></section>
+        <section><h3 className="mb-2 text-sm font-semibold">Prix médian au m² des maisons</h3><Bars rows={price("maison")} /></section>
+        <section><h3 className="mb-2 text-sm font-semibold">Prix médian au m² des appartements</h3><Bars rows={price("appartement")} /></section>
+        <section><h3 className="mb-2 text-sm font-semibold">Ventes par type de bien</h3><Bars rows={e.transactions.byType.map((t) => ({ label: t.type.replace("Local industriel. commercial ou assimilé", "Local pro"), v: t.n, text: `${n(t.n)}${t.median ? ` · ${n(t.median)} €/m²` : ""}` }))} /></section>
+        <section><h3 className="mb-2 text-sm font-semibold">Dernière vente des parcelles bâties</h3><Bars rows={e.detention.map((d) => ({ label: d.label, v: d.n, text: n(d.n) }))} /></section>
         <section><h3 className="mb-2 text-sm font-semibold">Étiquettes DPE</h3><Bars rows={e.dpe.map((d) => ({ label: d.label, v: d.n, text: n(d.n) }))} /></section>
         <section><h3 className="mb-2 text-sm font-semibold">Autorisations d&apos;urbanisme par année</h3><Bars rows={e.permis.byYear.map((p) => ({ label: String(p.year), v: p.n, text: `${n(p.n)} · ${n(p.logements)} logements` }))} /></section>
       </div>
       {e.social?.logements != null && <p className="text-sm">Parc locatif social (RPLS) : <strong>{n(e.social.logements)}</strong> logements.</p>}
-      {e.notes.map((t, i) => <p key={i} className="text-xs text-muted-foreground">• {t}</p>)}
+      {e.notes.map((t, i) => <p key={i} className="text-xs text-muted-foreground">{t}</p>)}
     </div>
   );
 }
@@ -52,34 +54,15 @@ function Report({ e }: { e: Etude }) {
 export function EtudesApp() {
   const zone = useUi((s) => s.zone);
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<GeocodeHit[]>([]);
-  const [scope, setScope] = useState<Scope | null>(zone ? { polygon: zone, label: "Zone dessinée sur la carte" } : null);
-  const run = useMutation({
-    mutationFn: async (s: Scope) => {
-      const r = await fetch("/api/etudes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify("insee" in s ? { insee: s.insee } : { polygon: s.polygon }) });
-      if (!r.ok) throw new Error("Étude impossible");
-      return (await r.json()) as Etude;
-    },
+  const [choisie, setChoisie] = useState("");
+  const run = useMutation({ mutationFn: (s: Scope) => appel<Etude>("/api/etudes", envoi("POST", s)) });
+  const { enCours, lancer } = useAction();
+  const dq = useDebounced(q.trim(), 250);
+  const communes = useQuery({
+    queryKey: ["communes", dq], enabled: dq.length >= 3 && dq !== choisie,
+    queryFn: ({ signal }) => appel<{ hits: GeocodeHit[] }>(`/api/geocode?q=${encodeURIComponent(dq)}`, { signal }).then((r) => r.hits.filter((h) => h.kind === "municipality" && h.citycode)),
   });
-  const [pdfBusy, setPdfBusy] = useState(false);
-  async function pdf() {
-    if (!scope) return;
-    setPdfBusy(true);
-    const r = await fetch("/api/etudes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...("insee" in scope ? { insee: scope.insee } : { polygon: scope.polygon }), format: "pdf" }) });
-    if (r.ok) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(await r.blob());
-      a.download = "etude-de-zone.pdf";
-      a.click();
-    }
-    setPdfBusy(false);
-  }
-  async function search(v: string) {
-    setQ(v);
-    if (v.trim().length < 3) return setHits([]);
-    const r = await fetch(`/api/geocode?q=${encodeURIComponent(v)}`);
-    setHits(((await r.json()) as { hits: GeocodeHit[] }).hits.filter((h) => h.kind === "municipality" && h.citycode));
-  }
+  const ouvert = q.trim().length >= 3 && q.trim() !== choisie;
   return (
     <main className="mx-auto max-w-5xl px-4 py-6">
       <Link href="/carte" className="text-sm text-muted-foreground hover:underline">← Carte</Link>
@@ -87,20 +70,22 @@ export function EtudesApp() {
       <p className="mb-4 text-sm text-muted-foreground">Choisissez une commune, ou dessinez une zone sur la carte puis revenez ici.</p>
       <div className="relative mb-4 flex max-w-xl gap-2">
         <div className="relative flex-1">
-          <Input placeholder="Rechercher une commune…" value={q} onChange={(e) => void search(e.target.value)} aria-label="Commune" />
-          {hits.length > 0 && (
+          <Input placeholder="Rechercher une commune…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Commune" />
+          {ouvert && (communes.data || communes.error) && (
             <ul className="absolute z-10 mt-1 w-full rounded-lg border bg-popover p-1 shadow-lg">
-              {hits.map((h) => <li key={h.citycode}><button className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent" onClick={() => { const s = { insee: h.citycode!, label: h.label }; setScope(s); setHits([]); setQ(h.label); run.mutate(s); }}>{h.label} <span className="text-xs text-muted-foreground">{h.context}</span></button></li>)}
+              {communes.error && <li role="alert" className="px-2 py-1.5 text-sm text-destructive">{communes.error.message}</li>}
+              {communes.data?.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">Aucune commune de ce nom</li>}
+              {communes.data?.map((h) => <li key={h.citycode}><button className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent" onClick={() => { setChoisie(h.label); setQ(h.label); run.mutate({ insee: h.citycode! }); }}>{h.label} <span className="text-xs text-muted-foreground">{h.context}</span></button></li>)}
             </ul>
           )}
         </div>
-        {zone && <Button variant="outline" onClick={() => { const s = { polygon: zone, label: "Zone dessinée sur la carte" }; setScope(s); run.mutate(s); }}>Étudier la zone dessinée</Button>}
+        {zone && <Button variant="outline" onClick={() => run.mutate({ polygon: zone })} disabled={run.isPending}>Étudier la zone dessinée</Button>}
       </div>
       {run.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Analyse en cours…</p>}
       {run.error && <p className="text-sm text-destructive">{(run.error as Error).message}</p>}
       {run.data && (
         <>
-          <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">{run.data.label}</h2><Button onClick={pdf} disabled={pdfBusy}>{pdfBusy ? <Loader2 className="animate-spin" /> : <FileDown />} Rapport PDF</Button></div>
+          <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">{run.data.label}</h2><Button onClick={() => lancer("pdf", () => telecharger("/api/etudes", "etude-de-zone.pdf", envoi("POST", { ...run.variables, format: "pdf" })))} disabled={!!enCours}>{enCours ? <Loader2 className="animate-spin" /> : <FileDown />} Rapport PDF</Button></div>
           <Report e={run.data} />
         </>
       )}

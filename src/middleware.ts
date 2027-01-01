@@ -27,7 +27,7 @@ export async function middleware(req: NextRequest) {
     }
   }
   if (ok) return NextResponse.next();
-  if (path.startsWith("/api/")) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
+  if (path.startsWith("/api/")) return NextResponse.json({ error: "Votre session est terminée. Reconnectez-vous." }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/login";
   url.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;

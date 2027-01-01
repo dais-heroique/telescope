@@ -93,6 +93,6 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
     );
   } catch {
-    return NextResponse.json({ hits: [], error: "geocoder_unavailable" }, { status: 502 });
+    return NextResponse.json({ hits: [], error: "La recherche d'adresses ne répond pas. Réessayez dans un instant." }, { status: 502 });
   }
 }

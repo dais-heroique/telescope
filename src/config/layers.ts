@@ -23,6 +23,8 @@ export const SCORE_BINS = [
   { from: 45, color: "#e2607f", label: "bonne" },
   { from: 60, color: "#a3154a", label: "forte" },
 ];
+export const PERMIS_COLOR = "#0a7d60";
+export const COPRO_COLOR = "#2563eb";
 export const OWNER_COLORS = { societe: "#7b2cbf", public: "#64748b" };
 
 export type ThemeId = "prix" | "score" | "dpe" | "proprietaires" | "aucun";
@@ -56,9 +58,9 @@ export const LAYERS: LayerDef[] = [
     hint: "Passez la souris sur une zone pour savoir ce que c'est.",
     legend: (["U", "AU", "A", "N"] as const).map((k) => ({ color: PLU_COLORS[k], label: PLU_LABELS[k] })),
   },
-  { id: "permis", label: "Permis de construire récents", group: "urbanisme", legend: [{ color: "#0a9d78", label: "permis (5 dernières années)" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
+  { id: "permis", label: "Permis de construire récents", group: "urbanisme", legend: [{ color: PERMIS_COLOR, label: "permis (5 dernières années)" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
   { id: "dvf", label: "Ventes, une par une", group: "marche", legend: [{ color: "#1f6f95", label: "vente enregistrée" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
-  { id: "copros", label: "Copropriétés", group: "bati", legend: [{ color: "#3a86ff", label: "copropriété immatriculée" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
+  { id: "copros", label: "Copropriétés", group: "bati", legend: [{ color: COPRO_COLOR, label: "copropriété immatriculée" }], hint: "Le chiffre indique combien il y en a. Cliquez dessus pour vous approcher." },
   { id: "batiments", label: "Âge des bâtiments", group: "bati", legend: [{ color: "#4b3f8f", label: "avant 1915" }, { color: "#9a94cf", label: "vers 1950" }, { color: "#8ecae6", label: "vers 1975" }, { color: "#219ebc", label: "après 2000" }], hint: "Visible quand on est assez près pour distinguer les bâtiments." },
   { id: "parcelles", label: "Limites des parcelles", group: "bati" },
   { id: "zones-protegees", label: "Zones protégées", group: "nature", hint: "Natura 2000, ZNIEFF, parcs, réserves naturelles et arrêtés de biotope (INPN / IGN)." },

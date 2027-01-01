@@ -16,7 +16,7 @@ interface Row { idu: string; contenance: number | null; surface_libre: number | 
 export const POST = route({ plan: "pro", body }, async ({ body }) => {
   const { minArea, ...search } = body;
   const res = await searchParcels<Row>({ ...search, sort: "surface", limit: 500, offset: 0 }, { columns: "f.idu, f.contenance, f.surface_libre, f.plu_type, f.lon, f.lat, f.adresse, f.pm_siren, f.is_pm, f.geom", rawLimit: 5000 });
-  if (res.tooWide) return Response.json({ error: "zone trop large : zoomez ou dessinez une zone" }, { status: 400 });
+  if (res.tooWide) return Response.json({ error: "Zone trop large : rapprochez-vous ou dessinez une zone plus petite." }, { status: 400 });
   const byId = new Map(res.rows.map((r) => [r.idu, r]));
   const groups = clusterContiguous(res.rows.map((r) => ({ id: r.idu, rings: decodeGeom(r.geom).coordinates.map((p) => p[0]) })), 2);
   const clusters = groups

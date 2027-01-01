@@ -27,12 +27,12 @@ const csvCell = (v: unknown) => {
 export async function POST(req: NextRequest) {
   return gardeZone("avance", async () => {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Cette demande n'est pas valable." }, { status: 400 });
   const { format, columns, ...search } = parsed.data;
   const { sql, cols } = exportSelect(columns);
   try {
     const res = await searchParcels<Record<string, unknown>>({ ...search, limit: 500, offset: 0 }, { columns: sql, rawLimit: MAX_ROWS });
-    if (res.tooWide) return NextResponse.json({ error: "zone trop large : zoomez ou dessinez une zone" }, { status: 400 });
+    if (res.tooWide) return NextResponse.json({ error: "Zone trop large : rapprochez-vous ou dessinez une zone plus petite." }, { status: 400 });
     const fmt = (c: { key: string }, v: unknown) => (BOOL_KEYS.has(c.key) ? (v ? "oui" : "non") : v);
     const name = `conforva-export-${new Date().toISOString().slice(0, 10)}`;
     if (format === "csv") {
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (e instanceof HorsZone) throw e;
     if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
     console.error("export", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
+    return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
   }
   });
 }

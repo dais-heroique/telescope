@@ -1,30 +1,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { CalendarCheck, MapPin, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, MapPin, Plus, Trash2, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useEchap } from "@/components/ui/fenetre";
 import { Input } from "@/components/ui/input";
+import { nomCourt as shortName } from "@/lib/auth/rules";
 import { STAGES, type Contact, type Lead, type StageKey } from "@/lib/crm/types";
 import { fmtDate, fmtEur } from "@/lib/parcelle/format";
 import { crm, useContacts, useCrmMutation, useDashboard, useLeads, useSectors, useTasks, useUsers } from "./hooks";
+import { NotesBlock } from "./NotesBlock";
 
 const TABS = ["Pipeline", "Tâches", "Contacts", "Équipe & secteurs"] as const;
-const shortName = (e: string | null) => (e ? e.split("@")[0] : "—");
 
 function LeadCard({ lead, onOpen }: { lead: Lead; onOpen: (l: Lead) => void }) {
   return (
-    <div draggable onDragStart={(e) => e.dataTransfer.setData("text/lead", lead.id)} onClick={() => onOpen(lead)} className="cursor-grab rounded-lg border bg-card p-2.5 text-xs shadow-sm hover:border-beacon active:cursor-grabbing" data-testid="lead-card">
+    <div draggable onDragStart={(e) => e.dataTransfer.setData("text/lead", lead.id)} onClick={() => onOpen(lead)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(lead)} className="cursor-grab rounded-lg border bg-card p-2.5 text-xs shadow-sm hover:border-beacon active:cursor-grabbing" data-testid="lead-card">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium leading-tight">{lead.title ?? lead.adresse ?? lead.idu}</p>
         {lead.score !== null && <Badge variant="beacon">{lead.score}</Badge>}
       </div>
       <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{lead.idu}</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground">
-        {lead.contactName && <span>👤 {lead.contactName}</span>}
-        {lead.assignedTo && <span>@{shortName(lead.assignedTo)}</span>}
+        {lead.contactName && <span className="inline-flex items-center gap-0.5"><UserRound className="size-3" />{lead.contactName}</span>}
+        {lead.assignedTo && <span>Suivi par {shortName(lead.assignedTo)}</span>}
         {lead.nbTasks > 0 && <span className="inline-flex items-center gap-0.5"><CalendarCheck className="size-3" />{lead.nbTasks}</span>}
         {lead.value ? <span>{fmtEur(lead.value)}</span> : null}
       </div>
@@ -36,16 +37,16 @@ function LeadDrawer({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const users = useUsers();
   const contacts = useContacts();
   const tasks = useTasks(`?lead=${lead.id}`);
-  const [note, setNote] = useState("");
   const [task, setTask] = useState({ title: "", dueAt: "" });
+  useEchap(onClose);
   const patch = useCrmMutation((b: Record<string, unknown>) => crm.patchLead(lead.id, b));
   const del = useCrmMutation(() => crm.deleteLead(lead.id));
   const addTask = useCrmMutation((b: Record<string, unknown>) => crm.addTask({ ...b, leadId: lead.id }));
   const toggle = useCrmMutation((v: { id: string; done: boolean }) => crm.patchTask(v.id, { done: v.done }));
-  const addNote = useCrmMutation((b: string) => crm.addNote(lead.id, b));
+  const valeur = (v: string) => { const n = v ? Number(v) : null; if (n !== lead.value) patch.mutate({ value: n }); };
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onMouseDown={onClose}>
-      <aside className="flex h-full w-full max-w-md flex-col gap-3 overflow-y-auto border-l bg-card p-4 shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
+      <aside className="flex h-full w-full max-w-md flex-col gap-3 overflow-y-auto border-l bg-card p-4 shadow-xl" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Bien suivi">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold">{lead.title ?? lead.adresse ?? lead.idu}</h2>
@@ -61,7 +62,7 @@ function LeadDrawer({ lead, onClose }: { lead: Lead; onClose: () => void }) {
           <label>Étape<select className="h-8 w-full rounded-md border bg-card px-2" value={lead.stage} onChange={(e) => patch.mutate({ stage: e.target.value })}>{STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>
           <label>Responsable<select className="h-8 w-full rounded-md border bg-card px-2" value={lead.assignedTo ?? ""} onChange={(e) => patch.mutate({ assignedTo: e.target.value || null })}><option value="">—</option>{users.data?.users.map((u) => <option key={u.email} value={u.email}>{shortName(u.email)}</option>)}</select></label>
           <label>Contact<select className="h-8 w-full rounded-md border bg-card px-2" value={lead.contactId ?? ""} onChange={(e) => patch.mutate({ contactId: e.target.value || null })}><option value="">—</option>{contacts.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label>Valeur estimée (€)<Input className="h-8 text-xs" type="number" defaultValue={lead.value ?? ""} onBlur={(e) => patch.mutate({ value: e.target.value ? Number(e.target.value) : null })} /></label>
+          <label>Valeur estimée (€)<Input className="h-8 text-xs" type="number" min={0} defaultValue={lead.value ?? ""} onBlur={(e) => valeur(e.target.value)} /></label>
         </div>
         <section>
           <h3 className="mb-1 text-sm font-semibold">Tâches</h3>
@@ -70,34 +71,17 @@ function LeadDrawer({ lead, onClose }: { lead: Lead; onClose: () => void }) {
               <li key={t.id} className="flex items-center gap-2"><input type="checkbox" checked={t.done} onChange={(e) => toggle.mutate({ id: t.id, done: e.target.checked })} /><span className={t.done ? "text-muted-foreground line-through" : ""}>{t.title}</span>{t.dueAt && <span className="ml-auto text-xs text-muted-foreground">{fmtDate(t.dueAt)}</span>}</li>
             ))}
           </ul>
-          <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (task.title.trim()) { addTask.mutate({ title: task.title, dueAt: task.dueAt || undefined }); setTask({ title: "", dueAt: "" }); } }}>
+          <form className="mt-2 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (task.title.trim() && !addTask.isPending) addTask.mutate({ title: task.title, dueAt: task.dueAt || undefined }, { onSuccess: () => setTask({ title: "", dueAt: "" }) }); }}>
             <Input className="h-8 text-xs" placeholder="Nouvelle tâche…" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
             <Input className="h-8 w-36 text-xs" type="date" value={task.dueAt} onChange={(e) => setTask({ ...task, dueAt: e.target.value })} aria-label="Échéance" />
-            <Button size="sm" type="submit"><Plus /></Button>
+            <Button size="sm" type="submit" aria-label="Ajouter la tâche"><Plus /></Button>
           </form>
         </section>
-        <NotesBlock leadId={lead.id} note={note} setNote={setNote} onAdd={(b) => addNote.mutate(b)} />
-        <Button variant="ghost" size="sm" className="mt-auto text-destructive" onClick={() => { if (confirm("Retirer ce bien du CRM ?")) { del.mutate(undefined); onClose(); } }}><Trash2 /> Retirer du CRM</Button>
+        <NotesBlock leadId={lead.id} />
+        <Button variant="ghost" size="sm" className="mt-auto text-destructive" onClick={() => { if (confirm("Retirer ce bien du CRM ?")) del.mutate(undefined, { onSuccess: onClose }); }}><Trash2 /> Retirer du CRM</Button>
       </aside>
     </div>
   );
-}
-
-function NotesBlock({ leadId, note, setNote, onAdd }: { leadId: string; note: string; setNote: (s: string) => void; onAdd: (b: string) => void }) {
-  const { data } = useLeadNotes(leadId);
-  return (
-    <section>
-      <h3 className="mb-1 text-sm font-semibold">Notes & commentaires</h3>
-      <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (note.trim()) { onAdd(note); setNote(""); } }}>
-        <Input className="h-8 text-xs" placeholder="Ajouter une note…" value={note} onChange={(e) => setNote(e.target.value)} />
-        <Button size="sm" type="submit">Ajouter</Button>
-      </form>
-      <ul className="mt-2 space-y-1.5 text-xs">{data?.map((n) => <li key={n.id} className="rounded border p-2"><p>{n.body}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{shortName(n.author)} · {new Date(n.createdAt * 1000).toLocaleString("fr-FR")}</p></li>)}</ul>
-    </section>
-  );
-}
-function useLeadNotes(leadId: string) {
-  return useQuery({ queryKey: ["crm", "notes", leadId], queryFn: async () => ((await (await fetch(`/api/crm/leads/${leadId}/notes`)).json()) as { notes: { id: string; body: string; author: string | null; createdAt: number }[] }).notes });
 }
 
 function Pipeline() {
@@ -111,6 +95,7 @@ function Pipeline() {
   return (
     <div>
       <label className="mb-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Mes biens uniquement</label>
+      {leads.error && <p role="alert" className="mb-3 text-sm text-destructive">{leads.error.message}</p>}
       {leads.data?.length === 0 && <p className="mb-3 rounded-md bg-muted p-3 text-sm text-muted-foreground">Aucun bien suivi. Ouvrez une fiche parcelle sur la carte et cliquez « Ajouter au CRM ».</p>}
       <div className="grid gap-3 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${STAGES.length}, minmax(210px, 1fr))` }}>
         {STAGES.map((s) => {
@@ -135,12 +120,12 @@ function TasksView() {
   const toggle = useCrmMutation((v: { id: string; done: boolean }) => crm.patchTask(v.id, { done: v.done }));
   const add = useCrmMutation((b: Record<string, unknown>) => crm.addTask(b));
   const [f, setF] = useState({ title: "", dueAt: "", assignedTo: "" });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-JJ, à l'heure de l'utilisateur
   return (
     <div className="max-w-2xl space-y-3">
       <div className="flex gap-2 text-xs">{(["mine", "all"] as const).map((s) => <button key={s} onClick={() => setScope(s)} className={`rounded-md px-2.5 py-1 ${scope === s ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{s === "mine" ? "Mes tâches" : "Toute l'équipe"}</button>)}</div>
-      <form className="flex flex-wrap gap-1.5" onSubmit={(e) => { e.preventDefault(); if (f.title.trim()) { add.mutate({ title: f.title, dueAt: f.dueAt || undefined, assignedTo: f.assignedTo || undefined }); setF({ title: "", dueAt: "", assignedTo: "" }); } }}>
-        <Input className="min-w-48 flex-1" placeholder="Nouvelle tâche / rappel…" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+      <form className="flex flex-wrap gap-1.5" onSubmit={(e) => { e.preventDefault(); if (f.title.trim() && !add.isPending) add.mutate({ title: f.title, dueAt: f.dueAt || undefined, assignedTo: f.assignedTo || undefined }, { onSuccess: () => setF({ title: "", dueAt: "", assignedTo: "" }) }); }}>
+        <Input className="min-w-48 flex-1" placeholder="Nouvelle tâche ou rappel…" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         <Input className="w-40" type="date" value={f.dueAt} onChange={(e) => setF({ ...f, dueAt: e.target.value })} aria-label="Échéance" />
         <select className="h-9 rounded-md border bg-card px-2 text-sm" value={f.assignedTo} onChange={(e) => setF({ ...f, assignedTo: e.target.value })} aria-label="Assigné à"><option value="">Moi</option>{users.data?.users.map((u) => <option key={u.email} value={u.email}>{shortName(u.email)}</option>)}</select>
         <Button type="submit"><Plus /> Ajouter</Button>
@@ -149,7 +134,7 @@ function TasksView() {
         {tasks.data?.length === 0 && <li className="p-3 text-sm text-muted-foreground">Aucune tâche ouverte.</li>}
         {tasks.data?.map((t) => (
           <li key={t.id} className="flex items-center gap-2 p-3 text-sm">
-            <input type="checkbox" onChange={(e) => toggle.mutate({ id: t.id, done: e.target.checked })} aria-label={`Terminer ${t.title}`} />
+            <input type="checkbox" checked={t.done || (toggle.isPending && toggle.variables.id === t.id)} onChange={(e) => toggle.mutate({ id: t.id, done: e.target.checked })} aria-label={`Terminer ${t.title}`} />
             <span className="flex-1">{t.title}{t.leadIdu && <Link href={`/carte?p=${t.leadIdu}`} className="ml-2 font-mono text-[10px] text-muted-foreground underline">{t.leadIdu}</Link>}</span>
             <span className="text-xs text-muted-foreground">{shortName(t.assignedTo)}</span>
             {t.dueAt && <span className={`text-xs ${t.dueAt < today ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{fmtDate(t.dueAt)}</span>}
@@ -167,9 +152,9 @@ function ContactsView() {
   const [f, setF] = useState({ name: "", email: "", phone: "", address: "" });
   return (
     <div className="max-w-3xl space-y-3">
-      <form className="grid gap-1.5 sm:grid-cols-5" onSubmit={(e) => { e.preventDefault(); if (f.name.trim()) { add.mutate({ name: f.name, email: f.email || null, phone: f.phone || null, address: f.address || null }); setF({ name: "", email: "", phone: "", address: "" }); } }}>
+      <form className="grid gap-1.5 sm:grid-cols-5" onSubmit={(e) => { e.preventDefault(); if (f.name.trim() && !add.isPending) add.mutate({ name: f.name, email: f.email || null, phone: f.phone || null, address: f.address || null }, { onSuccess: () => setF({ name: "", email: "", phone: "", address: "" }) }); }}>
         <Input placeholder="Nom *" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Input type="email" placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <Input type="email" placeholder="E-mail" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <Input placeholder="Téléphone" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
         <Input placeholder="Adresse" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />
         <Button type="submit"><Plus /> Ajouter</Button>
@@ -179,7 +164,7 @@ function ContactsView() {
         {contacts.data?.map((c: Contact) => (
           <li key={c.id} className="flex items-center gap-3 p-3 text-sm">
             <div className="min-w-0 flex-1"><p className="font-medium">{c.name} <Badge variant="secondary">{c.kind}</Badge></p><p className="truncate text-xs text-muted-foreground">{[c.email, c.phone, c.address].filter(Boolean).join(" · ")}</p></div>
-            <span className="text-xs text-muted-foreground">{c.nbLeads} bien(s)</span>
+            <span className="text-xs text-muted-foreground">{c.nbLeads} bien{c.nbLeads > 1 ? "s" : ""}</span>
             <Button size="icon" variant="ghost" aria-label={`Supprimer ${c.name}`} onClick={() => confirm(`Supprimer ${c.name} ?`) && del.mutate(c.id)}><Trash2 /></Button>
           </li>
         ))}
@@ -204,13 +189,13 @@ function TeamView() {
         </div>
         <ul className="space-y-1 text-xs">{STAGES.map((s) => <li key={s.key} className="flex justify-between rounded border bg-card px-2 py-1"><span>{s.label}</span><strong>{d?.byStage[s.key] ?? 0}</strong></li>)}</ul>
         <h3 className="text-sm font-semibold">Par agent</h3>
-        <ul className="space-y-1 text-xs">{d?.byAgent.map((a) => <li key={a.agent ?? "none"} className="flex justify-between rounded border bg-card px-2 py-1"><span>{shortName(a.agent)}</span><span>{a.leads} biens · {a.won} vendus</span></li>)}</ul>
+        <ul className="space-y-1 text-xs">{d?.byAgent.map((a) => <li key={a.agent ?? "none"} className="flex justify-between rounded border bg-card px-2 py-1"><span>{shortName(a.agent)}</span><span>{a.leads} bien{a.leads > 1 ? "s" : ""}, dont {a.won} gagné{a.won > 1 ? "s" : ""}</span></li>)}</ul>
         <h3 className="text-sm font-semibold">Activité récente</h3>
         <ul className="space-y-1 text-xs">{d?.activity.map((a) => <li key={a.id} className="rounded border bg-card px-2 py-1"><strong>{shortName(a.author)}</strong> {a.text} <span className="text-muted-foreground">· {new Date(a.at * 1000).toLocaleString("fr-FR")}</span></li>)}</ul>
       </section>
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Secteurs de prospection</h2>
-        <p className="text-xs text-muted-foreground">Dessinez une zone sur la carte (outils polygone / cercle / isochrone) puis « Enregistrer comme secteur » dans l&apos;onglet Résultats. Ils s&apos;affichent ensuite sur la carte avec le nom de l&apos;agent.</p>
+        <p className="text-xs text-muted-foreground">Dessinez une zone sur la carte, puis cliquez « Enregistrer cette zone comme secteur » dans l&apos;onglet Liste. Le secteur reste affiché sur la carte, avec le nom de la personne qui le suit.</p>
         <ul className="space-y-1.5">
           {sectors.data?.length === 0 && <li className="text-sm text-muted-foreground">Aucun secteur.</li>}
           {sectors.data?.map((s) => (

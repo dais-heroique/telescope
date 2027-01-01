@@ -16,16 +16,15 @@ import { depOf } from "@/lib/geo/departements";
 import { ReserveDialog } from "@/components/offres/ReserveDialog";
 import { couvre } from "@/config/offres";
 import { crm, useCrmMutation, useLeadByIdu, useUsers } from "@/components/crm/hooks";
+import { NotesBlock } from "@/components/crm/NotesBlock";
+import { nomCourt } from "@/lib/auth/rules";
+import { appel as getJson } from "@/lib/client";
 import { STAGES } from "@/lib/crm/types";
+import { debutVentes, SANS_VENTES } from "@/lib/data/dvf";
 import { aerialBBox, aerialUrl, projectRings } from "@/lib/parcelle/geo";
 import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
 import type { Building, BusinessReport, EnergyReport, EnvReport, Occupant, OwnerEntity, OwnerReport, ParcelBase, RentReport, RiskReport, SalesReport, Synthese, UrbanReport } from "@/lib/parcelle/types";
 
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
-  return (await r.json()) as T;
-}
 
 function useSection<T>(idu: string, section: string, qs = "", enabled = true) {
   return useQuery({ queryKey: ["parcelle", idu, section, qs], queryFn: () => getJson<T>(`/api/parcelle/${idu}/${section}${qs ? `?${qs}` : ""}`), enabled });
@@ -33,9 +32,12 @@ function useSection<T>(idu: string, section: string, qs = "", enabled = true) {
 
 function State({ q, children }: { q: { isLoading: boolean; error: unknown }; children: React.ReactNode }) {
   if (q.isLoading) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Chargement…</p>;
-  if (q.error) return <p className="text-sm text-destructive">Impossible de charger cette section ({(q.error as Error).message}).</p>;
+  if (q.error) return <p role="alert" className="text-sm text-destructive">{(q.error as Error).message}</p>;
   return <>{children}</>;
 }
+
+/** Une source en panne n'est pas une absence d'information : on le dit. */
+const Manque = ({ noms }: { noms: string[] }) => (noms.length ? <p className="rounded-md border bg-muted p-2 text-xs">Sans réponse du service officiel pour le moment : {noms.join(", ")}. Réessayez plus tard avant de conclure.</p> : null);
 
 const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
   <div className="flex justify-between gap-3 border-b py-1.5 text-sm last:border-0">
@@ -97,7 +99,7 @@ function SyntheseTab({ base }: { base: ParcelBase }) {
             {q.data.flags.length > 0 && <div className="flex flex-wrap gap-1.5">{q.data.flags.map((f) => <Badge key={f.key} variant="beacon">{f.label}</Badge>)}</div>}
             {q.data.score && <ScoreGauge s={q.data.score} />}
             <dl>{q.data.facts.map((f) => <Row key={f.label} k={f.label} v={f.value} />)}</dl>
-            {q.data.mode === "live" && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">Zone non importée : les informations sont chargées à la demande depuis les APIs publiques (BDNB, DVF, GPU, ADEME…). Score et détections indisponibles.</p>}
+            {q.data.mode === "live" && <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">Ce secteur n&apos;est pas encore dans notre base. La fiche vient directement des services de l&apos;État, sans probabilité de vente ni repérage d&apos;opportunités.</p>}
           </>
         )}
       </State>
@@ -110,7 +112,7 @@ function BatiTab({ base }: { base: ParcelBase }) {
   const q = useSection<Building[]>(base.idu, "bati");
   return (
     <State q={q}>
-      {q.data?.length === 0 && <p className="text-sm text-muted-foreground">Aucun bâtiment rattaché à cette parcelle (BDNB).</p>}
+      {q.data?.length === 0 && <p className="text-sm text-muted-foreground">Aucun bâtiment connu sur cette parcelle.</p>}
       <ul className="space-y-2">
         {q.data?.map((b) => (
           <li key={b.id} className="rounded-lg border p-3">
@@ -181,7 +183,7 @@ function VentesTab({ base }: { base: ParcelBase }) {
         <div className="space-y-4">
           <section>
             <h3 className="mb-1 text-sm font-semibold">Ventes de la parcelle</h3>
-            {q.data.parcel.length ? <SalesTable rows={q.data.parcel} /> : <p className="text-sm text-muted-foreground">Aucune vente enregistrée sur cette parcelle depuis juillet 2021 (DVF).</p>}
+            {q.data.parcel.length ? <SalesTable rows={q.data.parcel} /> : <p className="text-sm text-muted-foreground">{SANS_VENTES.has(base.dep) ? "Les ventes ne sont pas publiées dans ce département (Alsace-Moselle, Mayotte)." : `Aucune vente enregistrée sur cette parcelle depuis ${debutVentes()}.`}</p>}
           </section>
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -192,7 +194,7 @@ function VentesTab({ base }: { base: ParcelBase }) {
               </div>
             </div>
             <div className="mb-2 grid grid-cols-3 gap-2 text-center text-xs">
-              {[["Ventes", String(q.data.stats.n)], ["Médiane €/m²", q.data.stats.medianPrixM2 ? q.data.stats.medianPrixM2.toLocaleString("fr-FR") : "—"], ["Q1–Q3", q.data.stats.p25 && q.data.stats.p75 ? `${q.data.stats.p25.toLocaleString("fr-FR")}–${q.data.stats.p75.toLocaleString("fr-FR")}` : "—"]].map(([k, v]) => (
+              {[["Ventes", String(q.data.stats.n)], ["Prix médian au m²", q.data.stats.medianPrixM2 ? q.data.stats.medianPrixM2.toLocaleString("fr-FR") : "—"], ["La moitié des ventes", q.data.stats.p25 && q.data.stats.p75 ? `${q.data.stats.p25.toLocaleString("fr-FR")} à ${q.data.stats.p75.toLocaleString("fr-FR")}` : "—"]].map(([k, v]) => (
                 <div key={k} className="rounded-md border p-2"><p className="text-muted-foreground">{k}</p><p className="text-sm font-semibold">{v}</p></div>
               ))}
             </div>
@@ -225,7 +227,7 @@ function EnergieTab({ base }: { base: ParcelBase }) {
               <li key={d.numero} className="flex items-start gap-2 rounded-lg border p-2 text-xs">
                 <DpeChip label={d.etiquette} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{d.type ?? d.kind} · {d.surface ? `${Math.round(d.surface)} m²` : "surface ?"}{d.conso ? ` · ${Math.round(d.conso)} kWh/m²/an` : ""}</p>
+                  <p className="font-medium">{d.type ?? d.kind} · {d.surface ? `${Math.round(d.surface)} m²` : "surface inconnue"}{d.conso ? ` · ${Math.round(d.conso)} kWh/m²/an` : ""}</p>
                   <p className="truncate text-muted-foreground">{d.adresse} · {fmtDate(d.date)}{d.ges ? ` · GES ${d.ges}` : ""}</p>
                   {d.remplace
                     ? <p className="text-muted-foreground">Remplacé par un DPE plus récent</p>
@@ -247,6 +249,7 @@ function UrbanismeTab({ base }: { base: ParcelBase }) {
     <State q={q}>
       {q.data && (
         <div className="space-y-4 text-sm">
+          <Manque noms={q.data.manque} />
           <section className="rounded-lg border p-3">
             <p className="flex items-center gap-2 font-medium"><Landmark className="size-4" /> Zonage</p>
             {q.data.zone ? (
@@ -258,13 +261,13 @@ function UrbanismeTab({ base }: { base: ParcelBase }) {
                   <Button asChild size="sm" variant="outline"><a href={q.data.gpuUrl} target="_blank" rel="noreferrer"><ExternalLink /> Géoportail de l&apos;Urbanisme</a></Button>
                 </div>
               </>
-            ) : <p className="mt-1 text-muted-foreground">Aucun document d&apos;urbanisme numérisé (RNU ?). <a className="underline" href={q.data.gpuUrl} target="_blank" rel="noreferrer">Voir le GPU</a></p>}
+            ) : <p className="mt-1 text-muted-foreground">{q.data.manque.includes("zonage") ? "Zonage non chargé." : "Pas de PLU publié en ligne à cet endroit : la commune peut dépendre du règlement national d'urbanisme."} <a className="underline" href={q.data.gpuUrl} target="_blank" rel="noreferrer">Vérifier sur le Géoportail de l&apos;Urbanisme</a></p>}
           </section>
           {q.data.prescriptions.length > 0 && <section><h3 className="mb-1 font-semibold">Prescriptions</h3><ul className="list-disc space-y-1 pl-5 text-xs">{q.data.prescriptions.map((p, i) => <li key={i}>{p.libelle}</li>)}</ul></section>}
-          {q.data.servitudes.length > 0 && <section><h3 className="mb-1 font-semibold">Servitudes d&apos;utilité publique</h3><ul className="list-disc space-y-1 pl-5 text-xs">{q.data.servitudes.map((s, i) => <li key={i}>{s.type}{s.fichier ? ` — ${s.fichier}` : ""}</li>)}</ul></section>}
+          {q.data.servitudes.length > 0 && <section><h3 className="mb-1 font-semibold">Servitudes d&apos;utilité publique</h3><ul className="list-disc space-y-1 pl-5 text-xs">{q.data.servitudes.map((s, i) => <li key={i}>{s.type ?? "Servitude"}{s.fichier ? ` (${s.fichier})` : ""}</li>)}</ul></section>}
           <section>
             <h3 className="mb-1 font-semibold">Permis sur la parcelle</h3>
-            {q.data.permis.length ? <PermisList rows={q.data.permis} /> : <p className="text-xs text-muted-foreground">Aucune autorisation d&apos;urbanisme rattachée (Sitadel).</p>}
+            {q.data.permis.length ? <PermisList rows={q.data.permis} /> : <p className="text-xs text-muted-foreground">Aucune autorisation d&apos;urbanisme connue sur cette parcelle.</p>}
           </section>
           {q.data.permisProches.length > 0 && <section><h3 className="mb-1 font-semibold">Permis à proximité (300 m, 3 ans)</h3><PermisList rows={q.data.permisProches} /></section>}
         </div>
@@ -276,7 +279,7 @@ function PermisList({ rows }: { rows: { id: string; type: string | null; kind: s
   return (
     <ul className="space-y-1 text-xs">
       {rows.map((p) => (
-        <li key={p.id} className="flex justify-between gap-2 rounded border px-2 py-1"><span>{p.type} · {p.kind} · {fmtDate(p.date)}{p.logements ? ` · ${p.logements} lgt` : ""}{p.demandeur ? ` · ${p.demandeur}` : ""}</span>{p.distance !== undefined && <span className="text-muted-foreground">{p.distance} m</span>}</li>
+        <li key={p.id} className="flex justify-between gap-2 rounded border px-2 py-1"><span>{p.type} · {p.kind} · {fmtDate(p.date)}{p.logements ? ` · ${p.logements} logement${p.logements > 1 ? "s" : ""}` : ""}{p.demandeur ? ` · ${p.demandeur}` : ""}</span>{p.distance !== undefined && <span className="text-muted-foreground">{p.distance} m</span>}</li>
       ))}
     </ul>
   );
@@ -296,7 +299,7 @@ function EntityCard({ e }: { e: OwnerEntity }) {
         {e.creation && <Row k="Création" v={fmtDate(e.creation)} />}
         {e.siege && <Row k="Siège" v={e.siege} />}
       </dl>
-      {e.dirigeants && e.dirigeants.length > 0 && <div><p className="mt-1 font-medium">Dirigeants (registre des entreprises)</p><ul>{e.dirigeants.map((d, i) => <li key={i}>{d.nom}{d.qualite ? ` — ${d.qualite}` : ""}</li>)}</ul></div>}
+      {e.dirigeants && e.dirigeants.length > 0 && <div><p className="mt-1 font-medium">Dirigeants (registre des entreprises)</p><ul>{e.dirigeants.map((d, i) => <li key={i}>{d.nom}{d.qualite ? `, ${d.qualite}` : ""}</li>)}</ul></div>}
       {e.annonces && e.annonces.length > 0 && <div><p className="mt-1 font-medium">Annonces légales (BODACC)</p><ul>{e.annonces.slice(0, 5).map((a, i) => <li key={i}>{fmtDate(a.date)} · {a.famille} · {a.type}</li>)}</ul></div>}
     </div>
   );
@@ -345,13 +348,14 @@ function RisquesTab({ base }: { base: ParcelBase }) {
     <State q={q}>
       {q.data && (
         <div className="space-y-3 text-sm">
-          {q.data.items.length === 0 && <p className="text-muted-foreground">Aucun risque remonté par Géorisques (ou service indisponible).</p>}
+          <Manque noms={q.data.manque} />
+          {q.data.items.length === 0 && q.data.manque.length === 0 && <p className="text-muted-foreground">Aucun risque recensé ici par Géorisques.</p>}
           <ul className="space-y-1.5">
             {q.data.items.map((r) => (
               <li key={r.label} className="rounded-lg border p-2 text-xs"><p className="flex items-center gap-1.5 font-medium"><ShieldAlert className="size-3.5" /> {r.label}</p>{r.level && <p>{r.level}</p>}{r.detail && <p className="text-muted-foreground">{r.detail}</p>}</li>
             ))}
           </ul>
-          {q.data.icpe.length > 0 && <section><h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Flame className="size-4" /> ICPE à moins d&apos;1 km</h3><ul className="list-disc space-y-0.5 pl-5 text-xs">{q.data.icpe.map((i, k) => <li key={k}>{i.nom}{i.regime ? ` (${i.regime})` : ""}</li>)}</ul></section>}
+          {q.data.icpe.length > 0 && <section><h3 className="mb-1 flex items-center gap-1.5 font-semibold"><Flame className="size-4" /> Installations classées à moins d&apos;1 km</h3><ul className="list-disc space-y-0.5 pl-5 text-xs">{q.data.icpe.map((i, k) => <li key={k}>{i.nom}{i.regime ? ` (${i.regime})` : ""}</li>)}</ul></section>}
           <p className="text-[11px] text-muted-foreground">Source : Géorisques.</p>
         </div>
       )}
@@ -360,6 +364,7 @@ function RisquesTab({ base }: { base: ParcelBase }) {
 }
 
 // ───────────────────────── Loyers ─────────────────────────
+const dixieme = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 function LoyersTab({ base }: { base: ParcelBase }) {
   const [surface, setSurface] = useState(60);
   const [bien, setBien] = useState<"appartement" | "maison">("appartement");
@@ -383,8 +388,8 @@ function LoyersTab({ base }: { base: ParcelBase }) {
               </div>
             ) : <p className="text-muted-foreground">Pas d&apos;indicateur de loyer pour cette commune.</p>}
             <dl>
-              {q.data.commune.map((c) => <Row key={c.type} k={`Loyer ${c.type}`} v={c.loyerM2 ? `${c.loyerM2.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} €/m² (${c.min?.toFixed(1)}–${c.max?.toFixed(1)})` : "—"} />)}
-              {q.data.vacance && <Row k="Vacance communale (parc privé)" v={q.data.vacance.taux !== null ? `${q.data.vacance.taux} %` : "secret statistique"} />}
+              {q.data.commune.map((c) => <Row key={c.type} k={`Loyer ${c.type}`} v={c.loyerM2 ? `${dixieme(c.loyerM2)} €/m²${c.min && c.max ? ` (${dixieme(c.min)} à ${dixieme(c.max)})` : ""}` : "—"} />)}
+              {q.data.vacance && <Row k="Logements vacants dans la commune (parc privé)" v={q.data.vacance.taux !== null ? `${dixieme(q.data.vacance.taux)} %` : "non publié (trop peu de logements)"} />}
             </dl>
             <p className="text-[11px] text-muted-foreground">Carte des loyers (annonces) : indicateur de commune, à utiliser comme ordre de grandeur.</p>
           </>
@@ -399,7 +404,7 @@ function EnvTab({ base }: { base: ParcelBase }) {
   const q = useSection<EnvReport>(base.idu, "environnement", "radius=800");
   return (
     <State q={q}>
-      {q.data && !q.data.available && <p className="text-sm text-muted-foreground">Service OpenStreetMap indisponible pour le moment.</p>}
+      {q.data && !q.data.available && <p className="text-sm text-muted-foreground">Le service OpenStreetMap ne répond pas pour le moment. Réessayez plus tard.</p>}
       {q.data?.available && (
         <ul className="space-y-1.5 text-sm">
           {q.data.categories.map((c) => (
@@ -459,10 +464,9 @@ function CrmTab({ base }: { base: ParcelBase }) {
   const users = useUsers();
   const add = useCrmMutation(() => crm.addLead(base.idu, { title: base.address ?? undefined }));
   const patch = useCrmMutation((b: Record<string, unknown>) => crm.patchLead(q.data!.lead!.id, b));
-  const note = useCrmMutation((b: string) => crm.addNote(q.data!.lead!.id, b));
+
   const task = useCrmMutation((b: Record<string, unknown>) => crm.addTask({ ...b, leadId: q.data!.lead!.id }));
   const toggle = useCrmMutation((v: { id: string; done: boolean }) => crm.patchTask(v.id, { done: v.done }));
-  const [n, setN] = useState("");
   const [t, setT] = useState({ title: "", dueAt: "" });
   return (
     <State q={q}>
@@ -475,32 +479,22 @@ function CrmTab({ base }: { base: ParcelBase }) {
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-2 text-xs">
             <label>Étape<select className="h-8 w-full rounded-md border bg-card px-2" value={q.data.lead.stage} onChange={(e) => patch.mutate({ stage: e.target.value })}>{STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></label>
-            <label>Responsable<select className="h-8 w-full rounded-md border bg-card px-2" value={q.data.lead.assignedTo ?? ""} onChange={(e) => patch.mutate({ assignedTo: e.target.value || null })}><option value="">—</option>{users.data?.users.map((u) => <option key={u.email} value={u.email}>{u.email.split("@")[0]}</option>)}</select></label>
+            <label>Responsable<select className="h-8 w-full rounded-md border bg-card px-2" value={q.data.lead.assignedTo ?? ""} onChange={(e) => patch.mutate({ assignedTo: e.target.value || null })}><option value="">—</option>{users.data?.users.map((u) => <option key={u.email} value={u.email}>{nomCourt(u.email)}</option>)}</select></label>
           </div>
           <section>
             <h3 className="mb-1 font-semibold">Tâches</h3>
             <ul className="space-y-1">{q.data.tasks.map((x) => <li key={x.id} className="flex items-center gap-2"><input type="checkbox" checked={x.done} onChange={(e) => toggle.mutate({ id: x.id, done: e.target.checked })} /><span className={x.done ? "text-muted-foreground line-through" : ""}>{x.title}</span>{x.dueAt && <span className="ml-auto text-xs text-muted-foreground">{fmtDate(x.dueAt)}</span>}</li>)}</ul>
-            <form className="mt-1.5 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (t.title.trim()) { task.mutate({ title: t.title, dueAt: t.dueAt || undefined }); setT({ title: "", dueAt: "" }); } }}>
+            <form className="mt-1.5 flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (t.title.trim() && !task.isPending) task.mutate({ title: t.title, dueAt: t.dueAt || undefined }, { onSuccess: () => setT({ title: "", dueAt: "" }) }); }}>
               <Input className="h-8 text-xs" placeholder="Rappel / tâche…" value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} />
               <Input className="h-8 w-32 text-xs" type="date" value={t.dueAt} onChange={(e) => setT({ ...t, dueAt: e.target.value })} aria-label="Échéance" />
-              <Button size="sm" type="submit">+</Button>
+              <Button size="sm" type="submit" aria-label="Ajouter la tâche">+</Button>
             </form>
           </section>
-          <section>
-            <h3 className="mb-1 font-semibold">Notes</h3>
-            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (n.trim()) { note.mutate(n); setN(""); } }}>
-              <Input className="h-8 text-xs" placeholder="Ajouter une note…" value={n} onChange={(e) => setN(e.target.value)} /><Button size="sm" type="submit">Ajouter</Button>
-            </form>
-            <NotesList leadId={q.data.lead.id} />
-          </section>
+          <NotesBlock leadId={q.data.lead.id} />
         </div>
       )}
     </State>
   );
-}
-function NotesList({ leadId }: { leadId: string }) {
-  const q = useQuery({ queryKey: ["crm", "notes", leadId], queryFn: () => getJson<{ notes: { id: string; body: string; author: string | null; createdAt: number }[] }>(`/api/crm/leads/${leadId}/notes`).then((r) => r.notes) });
-  return <ul className="mt-2 space-y-1.5 text-xs">{q.data?.map((x) => <li key={x.id} className="rounded border p-2"><p>{x.body}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{x.author?.split("@")[0]} · {new Date(x.createdAt * 1000).toLocaleString("fr-FR")}</p></li>)}</ul>;
 }
 
 // ───────────────────────── Fiche ─────────────────────────
@@ -514,13 +508,13 @@ export function ParcelDetail({ idu, compact = false }: { idu: string; compact?: 
   const [tab, setTab] = useState<(typeof TABS)[number]>("Synthèse");
   if (hors) return <HorsOffre dep={dep} className="p-4" />;
   if (base.isLoading) return <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Chargement de la parcelle…</p>;
-  if (base.error || !base.data) return <p className="p-4 text-sm text-destructive">Parcelle introuvable ({(base.error as Error | null)?.message ?? idu}).</p>;
+  if (base.error || !base.data) return <p role="alert" className="p-4 text-sm text-destructive">{base.error?.message ?? "Parcelle introuvable."}</p>;
   const b = base.data;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={compact ? "px-3 pt-1" : "pb-3"}>
-        <p className="text-sm font-medium">{b.address ?? `${b.commune ?? b.insee} — ${b.section} ${b.numero}`}</p>
-        <p className="text-xs text-muted-foreground">{b.commune} · {b.contenance ? fmtM2(b.contenance) : "surface ?"} · {b.mode === "imported" ? "données importées" : "à la demande"}</p>
+        <p className="text-sm font-medium">{b.address ?? `${b.commune ?? b.insee}, section ${b.section} n° ${b.numero}`}</p>
+        <p className="text-xs text-muted-foreground">{[b.commune, b.contenance && fmtM2(b.contenance)].filter(Boolean).join(" · ")}</p>
       </div>
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])} className="flex min-h-0 flex-1 flex-col p-3">
         <TabsList className="h-auto flex-wrap">{TABS.map((t) => <TabsTrigger key={t} value={t}>{t}</TabsTrigger>)}</TabsList>

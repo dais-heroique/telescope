@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   // Les fichiers de base locale ne doivent jamais partir dans le bundle serverless
   // Polices chargées dynamiquement par pdfkit : sans cette ligne elles manquent en ligne et aucun PDF ne sort
   outputFileTracingIncludes: { "/api/**": ["./node_modules/pdfkit/js/standard-fonts/**"] },
-  outputFileTracingExcludes: { "*": [".data/**", "scripts/**", "e2e/**", "data/demo.db"] },
+  outputFileTracingExcludes: { "*": [".data/**", "scripts/**", "e2e/**"] },
 };
 
 export default nextConfig;

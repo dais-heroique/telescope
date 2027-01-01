@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { avis } from "@/lib/avis";
+import { appel } from "@/lib/client";
 import { useUi } from "@/lib/store";
 import { useSectors } from "@/components/crm/hooks";
 import { filtersSchema } from "@/lib/filters";
@@ -26,12 +28,10 @@ function useDeepLink() {
   const p = useSearchParams().get("p");
   useEffect(() => {
     if (!p || !/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/i.test(p)) return;
-    void fetch(`/api/parcelle/${p.toUpperCase()}`).then(async (r) => {
-      if (!r.ok) return;
-      const b = (await r.json()) as { idu: string; centroid: [number, number]; section: string; numero: string; insee: string; commune: string | null };
+    void appel<{ idu: string; centroid: [number, number]; section: string; numero: string; insee: string; commune: string | null }>(`/api/parcelle/${p.toUpperCase()}`).then((b) => {
       useUi.getState().select({ idu: b.idu, section: b.section, numero: b.numero, codeInsee: b.insee, commune: b.commune ?? undefined });
       useUi.getState().fly(b.centroid[0], b.centroid[1], 18);
-    });
+    }, (e: Error) => avis(e.message));
   }, [p]);
 }
 
@@ -42,7 +42,7 @@ function useSectorsSync() {
   }, [q.data]);
 }
 
-/** Les filtres et le module survivent au rechargement de la page (localStorage, jamais bloquant). */
+/** Les filtres survivent au rechargement de la page (localStorage, jamais bloquant). */
 function usePersistedFilters() {
   useEffect(() => {
     try {
@@ -92,8 +92,8 @@ export function MapWorkspace() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Header />
-      <div className="flex min-h-0 flex-1">
-        {leftOpen && <LeftPanel />}
+      <div className="relative flex min-h-0 flex-1">
+        {leftOpen !== false && <LeftPanel />}
         <main className="relative min-w-0 flex-1">
           <MapView />
           <DrawToolbar />

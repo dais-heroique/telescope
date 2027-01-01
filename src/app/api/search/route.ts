@@ -9,7 +9,7 @@ export const maxDuration = 30;
 export async function POST(req: NextRequest) {
   return gardeZone("essentiel", async () => {
   const parsed = searchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Cette demande n'est pas valable." }, { status: 400 });
   try {
     const res = await searchParcels(parsed.data);
     return NextResponse.json({ ...res, rows: res.rows.slice(parsed.data.offset, parsed.data.offset + parsed.data.limit), offset: parsed.data.offset });
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (e instanceof HorsZone) throw e;
     if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
     console.error("search", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
+    return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
   }
   });
 }

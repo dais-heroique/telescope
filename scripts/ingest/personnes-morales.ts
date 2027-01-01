@@ -3,7 +3,7 @@ import { compressors } from "hyparquet-compressors";
 import { cachePath, download } from "./lib/download";
 import { db, trackRun } from "./lib/db";
 import { resolveResource } from "./lib/datagouv";
-import { buildIdu, inseeFromDgfip } from "./lib/parsers";
+import { buildIdu, inseeFromDgfip } from "../../src/lib/data/parsers";
 import { droitRank } from "../../src/lib/parcelle/droits";
 
 type PmRow = {

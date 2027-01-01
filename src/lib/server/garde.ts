@@ -14,7 +14,7 @@ export const garde = async (min: Plan = "essentiel"): Promise<NextResponse | nul
 async function entree(min: Plan): Promise<{ refus: NextResponse | null; user: User | null }> {
   try {
     const user = await getUser();
-    if (!user) return { refus: NextResponse.json({ error: "non authentifié" }, { status: 401 }), user };
+    if (!user) return { refus: NextResponse.json({ error: "Votre session est terminée. Reconnectez-vous." }, { status: 401 }), user };
     return { refus: couvre(user.plan, min) ? null : offreRequise(min), user };
   } catch (e) {
     console.error("[garde]", e instanceof Error ? e.message : e);

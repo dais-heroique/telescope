@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     filters = parseFilters(req.nextUrl.searchParams.get("f"));
   } catch {
-    return NextResponse.json({ error: "filtres invalides" }, { status: 400 });
+    return NextResponse.json({ error: "Ces filtres ne sont pas valables." }, { status: 400 });
   }
   try {
     const total = await withOverview(bb.data, landCanMatch(filters), (files) => countIn(files, bb.data, filters));
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     if (e instanceof ScopeTooWide || e instanceof ScopeBusy) return NextResponse.json({ total: null });
     console.error("compte", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
+    return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
   }
   });
 }

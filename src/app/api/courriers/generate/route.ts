@@ -25,7 +25,7 @@ const csvCell = (v: string) => (/[;"\n\r]/.test(v) || /^[=+\-@]/.test(v) ? `"${(
 /** Génère les courriers (un par propriétaire, dédoublonnés, liste d'opposition respectée) : PDF, CSV de publipostage ou simple aperçu. */
 export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
   const tpl = await appQueryOne<{ id: string; subject: string | null; body: string }>("select id, subject, body from templates where id = ? and owner = ?", [body.templateId, user.id]);
-  if (!tpl) return NextResponse.json({ error: "modèle introuvable" }, { status: 404 });
+  if (!tpl) return NextResponse.json({ error: "Ce modèle n'existe plus." }, { status: 404 });
 
   let rows: ParcelOwnerRow[];
   if (body.idus?.length) {
@@ -33,17 +33,17 @@ export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
     for (const idus of await enLots([...new Set(body.idus)])) rows.push(...(await withData({ idus }, () => query<ParcelOwnerRow>(`select ${COLS} from parcelles f where f.idu in (${idus.map(() => "?").join(",")})`, idus))));
   } else if (body.search) {
     const res = await searchParcels<ParcelOwnerRow>({ ...body.search, limit: 500, offset: 0 }, { columns: COLS, rawLimit: 500 });
-    if (res.tooWide) return NextResponse.json({ error: "zone trop large" }, { status: 400 });
+    if (res.tooWide) return NextResponse.json({ error: "Zone trop large : rapprochez-vous ou dessinez une zone plus petite." }, { status: 400 });
     rows = res.rows;
-  } else return NextResponse.json({ error: "aucune sélection" }, { status: 400 });
-  if (!rows.length) return NextResponse.json({ error: "aucun bien dans la sélection" }, { status: 400 });
+  } else return NextResponse.json({ error: "Aucun bien sélectionné." }, { status: 400 });
+  if (!rows.length) return NextResponse.json({ error: "Aucun bien dans la sélection." }, { status: 400 });
 
   const settings = await getSettings(user.id);
   const { letters, excludedOpposition, duplicates } = await buildLetters(user.id, rows, tpl, settings);
   if (body.format === "preview") {
     return { selected: rows.length, letters: letters.length, excludedOpposition, duplicates, sample: letters[0] ? { destinataire: letters[0].recipient.destinataire, adresse: letters[0].recipient.ligneAdresse, subject: letters[0].subject, body: letters[0].body } : null };
   }
-  if (!letters.length) return NextResponse.json({ error: "tous les destinataires sont exclus (opposition ou doublons)" }, { status: 400 });
+  if (!letters.length) return NextResponse.json({ error: "Tous les destinataires sont exclus : déjà servis ou dans votre liste d'opposition." }, { status: 400 });
 
   // L'historique n'est écrit qu'une fois le fichier prêt
   const batch = newId();

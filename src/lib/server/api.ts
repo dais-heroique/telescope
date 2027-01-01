@@ -24,14 +24,14 @@ export function route<P extends Record<string, string> = Record<string, string>,
       console.error("[api] session", e instanceof Error ? e.message : e);
       return NextResponse.json({ error: "Service momentanément indisponible, réessayez." }, { status: 503, headers: { "Retry-After": "2" } });
     }
-    if (!user) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
-    if (opts.admin && !user.isAdmin) return NextResponse.json({ error: "réservé aux administrateurs" }, { status: 403 });
+    if (!user) return NextResponse.json({ error: "Votre session est terminée. Reconnectez-vous." }, { status: 401 });
+    if (opts.admin && !user.isAdmin) return NextResponse.json({ error: "Réservé aux administrateurs." }, { status: 403 });
     const min = opts.plan === undefined ? "essentiel" : opts.plan;
     if (min && !couvre(user.plan, min)) return offreRequise(min);
     let body = undefined as B;
     if (opts.body) {
       const parsed = opts.body.safeParse(await req.json().catch(() => null));
-      if (!parsed.success) return NextResponse.json({ error: "données invalides", details: parsed.error.issues.slice(0, 3).map((i) => i.path.join(".") + ": " + i.message) }, { status: 400 });
+      if (!parsed.success) return NextResponse.json({ error: "Certaines informations ne sont pas valables. Vérifiez votre saisie.", details: parsed.error.issues.slice(0, 3).map((i) => i.path.join(".") + ": " + i.message) }, { status: 400 });
       body = parsed.data;
     }
     try {
@@ -42,12 +42,12 @@ export function route<P extends Record<string, string> = Record<string, string>,
       if (e instanceof Response) return e;
       if (e instanceof HorsZone) return refusZone(e);
       if (e instanceof ScopeBusy) return NextResponse.json({ error: "Données momentanément saturées, réessayez dans un instant." }, { status: 503, headers: { "Retry-After": "2" } });
-      if (e instanceof ScopeTooWide) return NextResponse.json({ error: "zone trop large : zoomez ou dessinez une zone plus petite" }, { status: 400 });
+      if (e instanceof ScopeTooWide) return NextResponse.json({ error: "Zone trop large : rapprochez-vous ou dessinez une zone plus petite." }, { status: 400 });
       console.error(`[api] ${req.method} ${req.nextUrl.pathname}`, e instanceof Error ? e.message : e);
       if (isWriteBlocked(e)) return NextResponse.json({ error: "Enregistrement momentanément impossible. Réessayez plus tard." }, { status: 503 });
-      return NextResponse.json({ error: "erreur serveur" }, { status: 500 });
+      return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
     }
   };
 }
 
-export const notFound = () => NextResponse.json({ error: "introuvable" }, { status: 404 });
+export const notFound = () => NextResponse.json({ error: "Cet élément n'existe plus." }, { status: 404 });
