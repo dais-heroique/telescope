@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Plan } from "@/config/offres";
 import departements from "@/lib/geo/departements.json";
 import { STAGE_KEYS } from "@/lib/crm/types";
+import { IDU_RE } from "@/lib/data/parsers";
 import { filtersSchema } from "@/lib/filters";
 import { LAYERS } from "@/config/layers";
 import { fetchJson } from "../cache";
@@ -38,7 +39,7 @@ export interface Tool {
   run: (args: never, ctx: Ctx) => Promise<unknown>;
 }
 
-const IDU = z.string().regex(/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/).describe("Identifiant de parcelle (14 caractères : INSEE 5 + préfixe 3 + section 2 + numéro 4), ex. 74010000BY0129");
+const IDU = z.string().regex(IDU_RE).describe("Identifiant de parcelle (14 caractères : INSEE 5 + préfixe 3 + section 2 + numéro 4), ex. 74010000BY0129");
 const STAGES = STAGE_KEYS as [string, ...string[]];
 
 /** Tronque les longues listes et textes pour garder des réponses lisibles par l'IA. */
@@ -316,7 +317,7 @@ export const TOOLS: Tool[] = [
 ];
 
 function writeError(e: unknown) {
-  if (isWriteBlocked(e)) return { erreur: "Écriture impossible : la base du CRM a atteint son quota (Turso). Lecture seule en attendant." };
+  if (isWriteBlocked(e)) return { erreur: "Enregistrement momentanément impossible : le suivi reste consultable. À réessayer plus tard." };
   throw e;
 }
 

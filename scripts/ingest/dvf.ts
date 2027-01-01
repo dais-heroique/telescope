@@ -5,7 +5,7 @@ import { createGunzip } from "node:zlib";
 import { cachePath, download } from "./lib/download";
 import { copyCsvToStaging } from "./lib/copy";
 import { db, trackRun } from "./lib/db";
-import { resolveResource } from "./lib/datagouv";
+import { listResources, type Resource } from "./lib/datagouv";
 
 const COLS = [
   "id_mutation", "date_mutation", "numero_disposition", "nature_mutation", "valeur_fonciere", "adresse_numero", "adresse_suffixe",
@@ -13,36 +13,21 @@ const COLS = [
   "nombre_pieces_principales", "surface_terrain", "nombre_lots", "longitude", "latitude",
 ];
 
-/** Années DVF disponibles : juillet 2021 → année courante (5 dernières années + semestre en cours). */
-function years(): number[] {
-  const y = new Date().getFullYear();
-  const out: number[] = [];
-  for (let i = y - 5; i <= y; i++) if (i >= 2021) out.push(i);
-  return out;
-}
-
 /**
- * Fichier national de l'année publié sur data.gouv.fr (toujours la dernière livraison), filtré sur le département.
- * L'ancien dossier par département (files.data.gouv.fr/geo-dvf/latest) est archivé : il est resté à la livraison d'avril 2026
- * et ne sert plus que de secours.
+ * Fichiers nationaux à lire, un par année : tous ceux que l'État publie à cet instant. La période couvre toujours cinq ans et avance de six
+ * mois en avril et en octobre ; la déduire de la date du jour ferait perdre le semestre le plus ancien au 1er janvier.
  */
-async function fetchYear(dep: string, year: number): Promise<{ file: string; national: boolean } | null> {
-  try {
-    const r = await resolveResource("demandes-de-valeurs-foncieres-geolocalisees", (x) => new RegExp(`^DVF ${year}\\b`).test(x.title) && x.format.includes("csv"));
-    const natDest = cachePath("national", `dvf-full-${year}.csv.gz`);
-    await download(r.url, natDest);
-    return { file: natDest, national: true };
-  } catch (first) {
-    console.warn(`  DVF ${year} : fichier national indisponible (${first instanceof Error ? first.message : first}), essai de l'archive`);
-    try {
-      const dest = cachePath(dep, `dvf-${year}.csv.gz`);
-      await download(`https://files.data.gouv.fr/geo-dvf/latest/csv/${year}/departements/${dep}.csv.gz`, dest, { retries: 2 });
-      return { file: dest, national: false };
-    } catch (e) {
-      console.warn(`  DVF ${year} indisponible (${e instanceof Error ? e.message : e}) — ignoré`);
-      return null;
-    }
+export function anneesPubliees(resources: Pick<Resource, "title" | "format" | "url">[]): { annee: number; url: string }[] {
+  const out = new Map<number, string>();
+  for (const r of resources) {
+    const annee = /^DVF (20\d\d)\b/.exec(r.title)?.[1];
+    if (annee && r.format.includes("csv") && !out.has(Number(annee))) out.set(Number(annee), r.url);
   }
+  const liste = [...out].map(([annee, url]) => ({ annee, url })).sort((a, b) => a.annee - b.annee);
+  const suivies = liste.every((x, i) => !i || x.annee === liste[i - 1]!.annee + 1);
+  // Publication en cours ou titres modifiés : mieux vaut ne rien mettre à jour que perdre des années de ventes
+  if (liste.length < 5 || !suivies) throw new Error(`DVF : années publiées incomplètes (${liste.map((x) => x.annee).join(", ") || "aucune"})`);
+  return liste;
 }
 
 /** Pré-filtre rapide : ne transmet au lecteur CSV que l'en-tête et les lignes qui mentionnent le département. */
@@ -71,21 +56,15 @@ export async function ingestDvf(dep: string) {
     let first = true;
     let lines = 0;
     const used: number[] = [];
-    for (const y of years()) {
-      const src = await fetchYear(dep, y);
-      if (!src) continue;
-      const n = await copyCsvToStaging(sql, "stg_dvf", src.national ? depLines(src.file, dep) : createReadStream(src.file).pipe(createGunzip()), {
-        select: COLS,
-        append: !first,
-        filter: src.national ? (r) => r.code_departement === dep : undefined,
-      });
+    for (const { annee, url } of anneesPubliees(await listResources("demandes-de-valeurs-foncieres-geolocalisees"))) {
+      const file = await download(url, cachePath("national", `dvf-full-${annee}.csv.gz`));
+      const n = await copyCsvToStaging(sql, "stg_dvf", depLines(file, dep), { select: COLS, append: !first, filter: (r) => r.code_departement === dep });
       first = false;
       lines += n;
-      used.push(y);
+      used.push(annee);
     }
-    if (first) throw new Error("aucun fichier DVF disponible");
 
-    // Nettoyage + agrégation par mutation (règles identiques à summarizeMutation, cf. lib/parsers.ts).
+    // Nettoyage + agrégation par mutation (règles identiques à summarizeMutation, cf. src/lib/data/parsers.ts).
     await sql`delete from dvf_mutation_parcelles where dep = ${dep}`;
     await sql`
       with disp as (

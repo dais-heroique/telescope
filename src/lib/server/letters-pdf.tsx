@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { toParagraphs } from "@/lib/mail/render";
-import type { AgencySettings, Recipient } from "./letters";
+import { lignesAdresse, type AgencySettings, type Recipient } from "./letters";
+import { net } from "./pdf-texte";
 
 const st = StyleSheet.create({
   page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 56, fontFamily: "Helvetica", fontSize: 10.5, lineHeight: 1.45, color: "#111" },
@@ -25,17 +26,17 @@ export async function renderLettersPdf(letters: PdfLetter[], s: AgencySettings):
             <View>{s.logo ? (
                 // eslint-disable-next-line jsx-a11y/alt-text -- composant react-pdf (pas un <img> HTML)
                 <Image src={s.logo} style={st.logo} />
-              ) : <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 13 }}>{s.agence}</Text>}</View>
-            <Text style={st.sender}>{s.expediteur || [s.agence, s.agent].filter(Boolean).join("\n")}</Text>
+              ) : <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 13 }}>{net(s.agence)}</Text>}</View>
+            <Text style={st.sender}>{net(s.expediteur || [s.agence, s.agent].filter(Boolean).join("\n"))}</Text>
           </View>
           <View style={st.to}>
-            <Text style={{ fontFamily: "Helvetica-Bold" }}>{l.recipient.destinataire}</Text>
-            <Text>{l.recipient.ligneAdresse}</Text>
+            <Text style={{ fontFamily: "Helvetica-Bold" }}>{net(l.recipient.destinataire)}</Text>
+            <Text>{net(lignesAdresse(l.recipient.ligneAdresse))}</Text>
           </View>
           <Text style={st.date}>{l.date}</Text>
-          {l.subject ? <Text style={st.subject}>Objet : {l.subject}</Text> : null}
+          {l.subject ? <Text style={st.subject}>Objet : {net(l.subject)}</Text> : null}
           {toParagraphs(l.body).map((p, i) => (
-            <Text key={i} style={st.p}>{p}</Text>
+            <Text key={i} style={st.p}>{net(p)}</Text>
           ))}
         </Page>
       ))}

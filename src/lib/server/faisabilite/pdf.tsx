@@ -3,6 +3,7 @@ import { planMasse, volumes, type Dessin } from "@/lib/faisabilite/dessin";
 import { AVERTISSEMENT, AVIS, lignes, m2, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
 import { MESURES, PROGRAMMES, type Faisabilite } from "@/lib/faisabilite/types";
 import type { AgencySettings } from "../letters";
+import { net } from "../pdf-texte";
 
 const st = StyleSheet.create({
   page: { padding: 40, paddingBottom: 56, fontFamily: "Helvetica", fontSize: 9.5, color: "#111", lineHeight: 1.35 },
@@ -14,9 +15,6 @@ const st = StyleSheet.create({
   ligne: { flexDirection: "row", borderBottom: "0.5pt solid #dde2ea", paddingVertical: 4, gap: 10 },
   foot: { position: "absolute", bottom: 20, left: 40, right: 40, fontSize: 7.5, color: "#777" },
 });
-
-/** Helvetica du PDF n'a pas tous les caractères : espaces fines, puces, flèches et guillemets spéciaux sont remplacés. */
-const net = (s: string) => s.replace(/[\u202f\u2009\u2002-\u2008]/g, "\u00a0").replace(/≥/g, "au moins ").replace(/≤/g, "au plus ").replace(/→/g, ":").replace(/²/g, "²").replace(/[^\u0009\u000a\u0020-\u00ff\u0152\u0153\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u20ac]/g, "");
 
 function Dessine({ d, w, h }: { d: Dessin; w: number; h: number }) {
   // Tout est mis à l'échelle ici : le moteur PDF gère mal les très petits textes dans une vue agrandie

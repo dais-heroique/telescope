@@ -1,4 +1,4 @@
-import { addressKey, renderTemplate, type LetterVars } from "@/lib/mail/render";
+import { addressKey, addressKeySansCp, renderTemplate, type LetterVars } from "@/lib/mail/render";
 import { cached, fetchJson, soft } from "./cache";
 import { getCompany } from "./entreprises";
 import { appQuery, appQueryOne, run } from "./db";
@@ -37,7 +37,10 @@ export interface Recipient {
   key: string;
 }
 
-const POSTCODE = /\b\d{5}\b/;
+const POSTCODE = /\s\d{5}\s+\S/;
+
+/** Adresse postale sur deux lignes : la rue, puis le code postal et la ville. */
+export const lignesAdresse = (a: string) => a.replace(/,?\s+(\d{5}\s+\S.*)$/, "\n$1");
 
 /** Adresse postale complète d'un bien : BAN inverse au besoin (les adresses DVF n'ont ni code postal ni commune). */
 async function fullAddress(r: ParcelOwnerRow): Promise<{ label: string; commune: string }> {
@@ -46,14 +49,14 @@ async function fullAddress(r: ParcelOwnerRow): Promise<{ label: string; commune:
     return { label: r.adresse, commune: m?.[1] ?? "" };
   }
   const rev = await soft(
-    cached(`ban:reverse:${r.lon.toFixed(5)},${r.lat.toFixed(5)}`, 30 * 86400, async () => {
-      const j = await fetchJson<{ features: { properties: { label: string; city: string } }[] }>(`https://data.geopf.fr/geocodage/reverse?lon=${r.lon}&lat=${r.lat}&index=address&limit=1`);
+    cached(`ban:reverse-cp:${r.lon.toFixed(5)},${r.lat.toFixed(5)}`, 30 * 86400, async () => {
+      const j = await fetchJson<{ features: { properties: { label: string; city: string; postcode?: string } }[] }>(`https://data.geopf.fr/geocodage/reverse?lon=${r.lon}&lat=${r.lat}&index=address&limit=1`);
       const p = j.features[0]?.properties;
-      return { label: p?.label ?? null, city: p?.city ?? null };
+      return { label: p?.label ?? null, city: p?.city ?? null, cp: p?.postcode ?? null };
     }),
   );
   const street = r.adresse ? r.adresse.replace(/\s+/g, " ").trim() : null;
-  if (street && rev?.city) return { label: `${street}, ${rev.city}`, commune: rev.city };
+  if (street && rev?.city) return { label: `${street}, ${rev.cp ? `${rev.cp} ` : ""}${rev.city}`, commune: rev.city };
   return { label: rev?.label ?? street ?? `parcelle ${r.section} ${r.numero}`, commune: rev?.city ?? "" };
 }
 
@@ -101,7 +104,7 @@ export async function resolveRecipients(rows: ParcelOwnerRow[]): Promise<Recipie
 }
 
 export async function oppositionKeys(owner: string): Promise<Set<string>> {
-  return new Set((await appQuery<{ key: string }>("select key from oppositions where owner = ?", [owner])).map((r) => r.key));
+  return new Set((await appQuery<{ key: string }>("select key from oppositions where owner = ?", [owner])).map((r) => addressKeySansCp(r.key)));
 }
 
 export function varsFor(r: Recipient, s: AgencySettings, date = new Date()): LetterVars {
@@ -123,7 +126,7 @@ export async function buildLetters(owner: string, rows: ParcelOwnerRow[], tpl: {
   let excludedOpposition = 0;
   let duplicates = 0;
   for (const r of recipients) {
-    if (opposed.has(addressKey(r.adresseBien)) || opposed.has(addressKey(r.ligneAdresse))) { excludedOpposition++; continue; }
+    if (opposed.has(addressKeySansCp(r.adresseBien)) || opposed.has(addressKeySansCp(r.ligneAdresse))) { excludedOpposition++; continue; }
     if (seen.has(r.key)) { duplicates++; continue; }
     seen.add(r.key);
     const vars = varsFor(r, s);

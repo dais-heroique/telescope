@@ -1,10 +1,9 @@
 import type { ParcelBase, Synthese } from "@/lib/parcelle/types";
 import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
+import { debutVentes, SANS_VENTES } from "@/lib/data/dvf";
 import { queryOne } from "../db";
 import { manifestFor } from "../shards";
 
-/** Départements absents de la base des ventes (livre foncier). */
-const NO_DVF = new Set(["57", "67", "68", "976"]);
 
 type F = Record<string, number | string | null>;
 
@@ -31,8 +30,8 @@ export async function getSynthese(base: ParcelBase): Promise<Synthese> {
   if (f.last_sale_date) {
     add("Dernière vente", `${fmtDate(String(f.last_sale_date))} · ${fmtEur(Number(f.last_sale_price))}${f.last_sale_prix_m2 ? ` (${fmtEur(Number(f.last_sale_prix_m2))}/m²)` : ""}`);
     add("Durée de détention", `${Number(f.hold_years).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} an(s)`);
-  } else if (NO_DVF.has(base.dep)) add("Dernière vente", "non publiée dans ce département (Alsace-Moselle, Mayotte)");
-  else add("Dernière vente", "aucune vente enregistrée depuis juillet 2021");
+  } else if (SANS_VENTES.has(base.dep)) add("Dernière vente", "non publiée dans ce département (Alsace-Moselle, Mayotte)");
+  else add("Dernière vente", `aucune vente enregistrée depuis ${debutVentes()}`);
   add("DPE", f.dpe_latest ? `${f.dpe_latest}${f.dpe_conso_m2 ? ` · ${f.dpe_conso_m2} kWh/m²/an` : ""} (${f.nb_dpe} diagnostic(s))` : null);
   add("Zone PLU", f.plu_type ? `${f.plu_type}${f.plu_libelle ? ` · ${f.plu_libelle}` : ""}` : null);
   add("Propriétaire", f.is_pm ? `${f.pm_denomination ?? f.pm_siren} (${f.pm_forme ?? f.pm_groupe})` : f.is_copro ? "Copropriété (plusieurs propriétaires)" : listed ? "Non indiqué : seul un gestionnaire ou un exploitant est inscrit (voir l'onglet Propriétaire)" : "Privé, nom non public (voir l'onglet Propriétaire)");

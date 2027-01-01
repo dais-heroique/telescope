@@ -8,7 +8,7 @@ import "dotenv/config";
 import { createClient, type InStatement, type InValue } from "@libsql/client";
 import postgres from "postgres";
 import { normalizeLibsqlUrl } from "../../src/lib/libsql-url";
-import { decodeGeom, encodeGeom, geomBBox } from "../../src/lib/geo/codec";
+import { encodeGeom, geomBBox } from "../../src/lib/geo/codec";
 import { indexTiles, inlineTile, latToTileY, lonToTileX } from "../../src/lib/geo/tile-index";
 import { scoreParcel } from "../../src/lib/scoring";
 import { DATA_INDEXES, DATA_TABLES, FEATURE_COLUMNS, LEVELS, POINT_LEVEL } from "../../src/lib/server/data-schema";
@@ -209,6 +209,6 @@ async function main() {
   await lib.execute("analyze");
   await pg.end();
   console.log("✔ export terminé");
-  void decodeGeom;
+
 }
 main().catch((e) => { console.error(e); process.exit(1); });

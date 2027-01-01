@@ -1,4 +1,4 @@
-import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, statSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
@@ -48,9 +48,6 @@ export async function download(url: string, dest: string, opts: { retries?: numb
   return dest;
 }
 
-export function openText(file: string) {
-  return createReadStream(file);
-}
 
 /** GET JSON avec nouvelles tentatives (APIs publiques parfois capricieuses). */
 export async function getJson<T = unknown>(url: string, retries = 4): Promise<T> {

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { emailSchema } from "@/lib/auth/rules";
 import { accountByEmail } from "@/lib/server/accounts";
@@ -13,6 +13,7 @@ export const POST = publicRoute(z.object({ email: emailSchema }), async ({ ip, b
   if (!mailEnabled()) return fail(503, "La réinitialisation par e-mail n'est pas encore disponible.");
   if (!(await allow("forgot", ip, 10, 3600))) return tooMany();
   const account = await accountByEmail(body.email);
-  if (account && (await allow("mail", account.email, 3, 3600))) await sendReset(account);
+  // Après la réponse : sinon le temps d'envoi trahirait l'existence du compte
+  if (account) after(async () => void ((await allow("mail", account.email, 3, 3600)) && (await sendReset(account))));
   return NextResponse.json({ ok: true });
 });

@@ -1,8 +1,9 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import type { Plan } from "@/config/offres";
+import { ACCESS_USER } from "@/lib/auth/rules";
 import { planDe } from "./abonnement";
 import { sessionAccount } from "./accounts";
 import { departementsDe } from "./zones";
@@ -11,10 +12,10 @@ import { departementsDe } from "./zones";
  * Deux façons d'entrer :
  *  - un compte (adresse e-mail + mot de passe) : espace personnel, données séparées ;
  *  - le code d'accès (variable ACCESS_CODE, jamais écrite dans le dépôt) : espace commun ACCESS_USER.
- * La session est un cookie signé (JWT, 60 jours). Pour un compte, elle porte une version : changer de mot de passe l'annule partout.
+ * La session est un cookie signé (JWT, 60 jours). Elle porte une version : changer le mot de passe, ou le code d'accès, l'annule partout.
  */
 export const SESSION_COOKIE = "conforva_session";
-export const ACCESS_USER = "acces@vigie";
+export { ACCESS_USER };
 const SESSION_DAYS = 60;
 
 const secretKey = () => {
@@ -47,7 +48,16 @@ export function accessCodeOk(code: string): boolean {
   return timingSafeEqual(digest(code), digest(expected));
 }
 
-export async function signSession(sub: string, version?: number): Promise<string> {
+/** Version des sessions ouvertes avec le code d'accès : une empreinte du code, qui ne permet pas de le retrouver. `null` si aucun code n'est réglé. */
+export function accessVersion(): string | null {
+  const code = (process.env.ACCESS_CODE ?? "").trim();
+  const key = secretKey();
+  return code && key ? createHmac("sha256", key).update(`code:${code}`).digest("base64url").slice(0, 16) : null;
+}
+
+export type Version = number | string;
+
+export async function signSession(sub: string, version?: Version): Promise<string> {
   const key = secretKey();
   if (!key) throw new Error("AUTH_SECRET manquant");
   return new SignJWT(version ? { sv: version } : {}).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime(`${SESSION_DAYS}d`).sign(key);
@@ -56,7 +66,7 @@ export async function signSession(sub: string, version?: number): Promise<string
 /** Jeton (session du site ou connecteur Claude) → utilisateur, si le compte existe toujours et que la session n'a pas été annulée. */
 export async function resolveUser(sub: unknown, version: unknown): Promise<User | null> {
   if (typeof sub !== "string") return null;
-  if (sub === ACCESS_USER) return { id: ACCESS_USER, email: ACCESS_USER, name: "Accès Conforva", isAdmin: true, plan: "ultime", deps: null };
+  if (sub === ACCESS_USER) return version !== accessVersion() || version === null ? null : { id: ACCESS_USER, email: ACCESS_USER, name: "Accès Conforva", isAdmin: true, plan: "ultime", deps: null };
   const a = await sessionAccount(sub, version);
   if (!a || a.session_version !== version) return null;
   const plan = await planDe(a.id);
@@ -95,7 +105,7 @@ export async function getUser(): Promise<User | null> {
 }
 
 /** Ouvre une session sur la réponse. */
-export async function openSession(res: NextResponse, sub: string, version?: number): Promise<NextResponse> {
+export async function openSession(res: NextResponse, sub: string, version: Version): Promise<NextResponse> {
   res.cookies.set(SESSION_COOKIE, await signSession(sub, version), cookieOptions());
   return res;
 }

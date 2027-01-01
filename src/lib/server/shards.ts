@@ -82,12 +82,14 @@ async function loadManifest(dep: string): Promise<Manifest | null> {
 export async function manifestFor(dep: string): Promise<Manifest | null> {
   const c = manifests.get(dep);
   if (c && Date.now() - c.at < (c.m ? MANIFEST_TTL : 2 * 60_000)) return c.p ? c.p : c.m;
-  const p = loadManifest(dep);
+  const p = loadManifest(dep).then((lu) => {
+    // panne passagère ou publication en cours : on garde la version connue plutôt que d'annoncer un département vide
+    const m = lu ?? c?.m ?? null;
+    manifests.set(dep, { at: Date.now(), m });
+    return m;
+  });
   manifests.set(dep, { at: Date.now(), m: null, p });
-  // panne passagère ou publication en cours : on garde la version connue plutôt que d'annoncer un département vide
-  const m = (await p) ?? c?.m ?? null;
-  manifests.set(dep, { at: Date.now(), m });
-  return m;
+  return p;
 }
 
 /* ───────── sélection des morceaux ───────── */
@@ -121,6 +123,21 @@ export async function pickShards(spec: ScopeSpec, libre = false): Promise<{ mani
   }
   if (out.size > MAX_SHARDS) throw new ScopeTooWide();
   return [...out.values()];
+}
+
+/** Répartit des parcelles dispersées en lots lisibles d'un coup (quelques morceaux chacun). Celles des départements non construits sont omises. */
+export async function enLots(idus: string[], parLot = 4): Promise<string[][]> {
+  if (!shardsEnabled()) return [idus];
+  const parMorceau = new Map<string, string[]>();
+  for (const idu of idus) {
+    const insee = idu.slice(0, 5), dep = depOf(insee);
+    const s = permis(dep) && (await manifestFor(dep))?.shards.find((x) => x.communes.some((c) => c.insee === insee));
+    if (!s) continue;
+    const k = `${dep}-${s.id}`;
+    parMorceau.set(k, [...(parMorceau.get(k) ?? []), idu]);
+  }
+  const groupes = [...parMorceau.values()];
+  return Array.from({ length: Math.ceil(groupes.length / parLot) }, (_, i) => groupes.slice(i * parLot, (i + 1) * parLot).flat());
 }
 
 /* ───────── téléchargement + décompression dans /tmp ───────── */
@@ -178,7 +195,7 @@ async function makeRoom(need: number): Promise<void> {
     }
     for (const x of dbs.filter((d) => !pins.has(d.p)).sort((a, b) => a.at - b.at)) {
       for (const [k, c] of wideClients) if (k === x.p) { c.close(); wideClients.delete(k); }
-      for (const [k, c] of clients) if (k.split("|").includes(x.p)) { c.close(); clients.delete(k); }
+      for (const k of [...clients.keys()]) if (k.split("|").includes(x.p)) fermer(k);
       rmSync(x.p, { force: true });
       total -= x.size;
       if (total + need <= BUDGET) {
@@ -249,16 +266,33 @@ async function acquire(picked: { manifest: Manifest; shard: FileInfo }[]): Promi
 
 /* ───────── connexions (une vue unifiée quand plusieurs morceaux sont lus ensemble) ───────── */
 const TABLES = ["parcelles", "idx_parcelles", "batiments", "idx_batiments", "bat_parcelle", "dvf_mutations", "dvf_mutation_parcelles", "dpe", "plu_zones", "idx_plu_zones", "permis", "permis_parcelles", "rnic_copros", "rnic_parcelles", "pm_parcelles", "pm_locaux", "loyers_communes", "vacance_communes"];
-const clients = new Map<string, Client>();
+const clients = new Map<string, Promise<Client>>();
 
-async function clientFor(files: string[]): Promise<Client> {
+function fermer(key: string) {
+  const c = clients.get(key);
+  clients.delete(key);
+  void c?.then((x) => x.close(), () => undefined);
+}
+
+function clientFor(files: string[]): Promise<Client> {
   const key = files.join("|");
   const hit = clients.get(key);
-  if (hit) { clients.delete(key); clients.set(key, hit); return hit; }
-  let c: Client;
-  if (files.length === 1) c = createClient({ url: `file:${files[0]}` });
-  else {
-    c = createClient({ url: ":memory:" });
+  clients.delete(key);
+  const c = hit ?? ouvrir(files);
+  clients.set(key, c); // en dernier : la plus récemment utilisée
+  if (!hit) c.catch(() => clients.get(key) === c && clients.delete(key));
+  // Au-delà de trois connexions, ferme les plus anciennes, jamais celle d'une requête en cours (ses morceaux sont épinglés)
+  for (const k of [...clients.keys()]) {
+    if (clients.size <= 3) break;
+    if (k !== key && !k.split("|").some((f) => pins.has(f))) fermer(k);
+  }
+  return c;
+}
+
+async function ouvrir(files: string[]): Promise<Client> {
+  if (files.length === 1) return createClient({ url: `file:${files[0]}` });
+  const c = createClient({ url: ":memory:" });
+  try {
     for (let i = 0; i < files.length; i++) await c.execute(`attach database '${files[i]!.replace(/'/g, "''")}' as s${i}`);
     for (const t of TABLES) {
       // Colonnes communes à tous les morceaux : un morceau reconstruit (colonne ajoutée) reste lisible avec un plus ancien
@@ -274,12 +308,9 @@ async function clientFor(files: string[]): Promise<Client> {
       const list = common && common.length ? common.map((x) => `"${x}"`).join(", ") : "*";
       await c.execute(`create temp view ${t} as ${having.map((i) => `select ${list} from s${i}.${t}`).join(" union all ")}`);
     }
-  }
-  clients.set(key, c);
-  while (clients.size > 3) {
-    const [k, old] = clients.entries().next().value as [string, Client];
-    clients.delete(k);
-    old.close();
+  } catch (e) {
+    c.close();
+    throw e;
   }
   return c;
 }
@@ -317,7 +348,7 @@ export async function withOverview<T>(bbox: BBox, land: boolean, fn: (files: { m
 /* ───────── portée de requête ───────── */
 const als = new AsyncLocalStorage<{ client: Client | null }>();
 
-/** Client de la portée courante : `undefined` hors portée, `null` si aucune donnée téléchargeable (repli sur la base embarquée). */
+/** Client de la portée courante : `undefined` hors portée, `null` si la zone n'a aucune donnée. */
 export const scopedClient = () => als.getStore()?.client;
 
 /**

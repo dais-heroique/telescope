@@ -13,9 +13,11 @@ export function inseeFromDgfip(code: string): string {
   return /^97\d{4}$/.test(code) ? `97${code.slice(3)}` : code;
 }
 
+export const IDU_RE = /^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/;
+
 /** IDU → composants. */
 export function parseIdu(idu: string) {
-  if (!/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/.test(idu)) return null;
+  if (!IDU_RE.test(idu)) return null;
   return { insee: idu.slice(0, 5), prefixe: idu.slice(5, 8), section: idu.slice(8, 10), numero: idu.slice(10, 14), dep: depFromInsee(idu.slice(0, 5)) };
 }
 

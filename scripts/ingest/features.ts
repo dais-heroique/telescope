@@ -79,16 +79,23 @@ export async function buildFeatures(dep: string) {
       order by mp.idu, m.date_mutation desc`);
     await q(`create index on t_sales (idu)`);
 
-    // ── DPE (10 ans de validité) : « passoire » = au moins un DPE F ou G valide ──
+    // ── DPE (10 ans de validité) : « passoire » = au moins un DPE F ou G valide. Une maison rénovée garde son ancien DPE dans la base :
+    //    il ne compte plus dès qu'un plus récent existe pour la même maison (même adresse, surface à 10 % près). En immeuble, deux
+    //    appartements identiques ne se distinguent pas : tous les DPE comptent. Même règle dans la fiche (src/lib/parcelle/dpe.ts) ──
     await q(`drop table if exists t_dpe`);
     await q(`create temp table t_dpe as
       select idu, count(*)::int as n,
              (array_agg(etiquette_dpe order by date_dpe desc nulls last))[1] as latest,
              max(date_dpe) as latest_date,
-             max(etiquette_dpe) filter (where date_dpe >= current_date - interval '10 years') as worst,
-             bool_or(etiquette_dpe in ('F','G') and date_dpe >= current_date - interval '10 years') as passoire,
-             avg(conso_m2_ep) filter (where date_dpe >= current_date - interval '10 years') as conso
-      from dpe where dep = $1 and idu is not null and kind in ('existant', 'neuf') group by idu`);
+             max(etiquette_dpe) filter (where valable) as worst,
+             coalesce(bool_or(etiquette_dpe in ('F','G')) filter (where valable), false) as passoire,
+             avg(conso_m2_ep) filter (where valable) as conso
+      from (
+        select x.*, x.date_dpe >= current_date - interval '10 years' and not (x.type_batiment = 'maison' and exists (
+          select 1 from dpe y where y.idu = x.idu and y.kind in ('existant', 'neuf') and y.type_batiment = 'maison' and y.id_ban is not distinct from x.id_ban
+            and (y.date_dpe, y.numero_dpe) > (x.date_dpe, x.numero_dpe) and abs(y.surface - x.surface) <= 0.1 * x.surface)) as valable
+        from dpe x where x.dep = $1 and x.idu is not null and x.kind in ('existant', 'neuf')
+      ) d group by idu`);
     await q(`create index on t_dpe (idu)`);
 
     // ── PLU : zone contenant le point intérieur de la parcelle (la plus petite en cas de chevauchement) ──

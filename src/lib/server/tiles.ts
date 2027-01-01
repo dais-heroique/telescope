@@ -42,7 +42,7 @@ const point = (lon: number, lat: number, properties: Props) => feat({ type: "Poi
  * Sans filtre actif : aucune restriction. `link` = table de liaison vers les parcelles, `key` = clé de l'objet.
  */
 function linked(filters: Filters, link: string, key: string): { text: string; params: (string | number)[] } {
-  if (Object.keys(filters).length === 0) return { text: "", params: [] };
+  if (!hasFilters(filters)) return { text: "", params: [] };
   const w = buildWhere(filters);
   return { text: ` and ${key} in (select l.${key} from ${link} l join parcelles f on f.idu = l.idu where 1 = 1${w.text})`, params: [...w.params] };
 }

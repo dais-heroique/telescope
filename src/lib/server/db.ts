@@ -11,7 +11,7 @@ declare global {
  * Deux bases :
  *  - « application » (utilisateurs, CRM, courriers, cache) : libSQL/Turso en production, fichier SQLite en local. Peu d'écritures.
  *  - « données » (parcelles, ventes, DPE…) : lecture seule, par morceaux téléchargés à la demande depuis les releases GitHub
- *    (shards.ts) → aucune écriture ni lecture Turso, aucun quota. En local sans DATA_SHARDS_DIR : la base complète .data/vigie.db.
+ *    (shards.ts) → aucune écriture ni lecture Turso, aucun quota. En local sans DATA_SHARDS_DIR : la base complète (TURSO_DATABASE_URL).
  */
 export function db(): Client {
   globalThis.__conforvaApp ??= createClient({
@@ -21,13 +21,6 @@ export function db(): Client {
   return globalThis.__conforvaApp;
 }
 
-/**
- * Base de données « données » hors portée de morceaux (withData) : base locale en développement, Turso en repli.
- * En production les données sont lues par morceaux depuis les releases GitHub (voir shards.ts).
- */
-export async function dataDb(): Promise<Client> {
-  return db();
-}
 
 export type Row = Record<string, unknown>;
 
@@ -40,9 +33,9 @@ const toRows = <T,>(r: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] =
 
 /** SELECT sur les données importées (lecture seule) → tableau d'objets. */
 export async function query<T = Row>(sql: string, args: InValue[] = []): Promise<T[]> {
-  // Portée « morceaux » (withData) si active, sinon base embarquée / locale
-  const client = scopedClient() ?? (await dataDb());
-  return toRows<T>(await client.execute({ sql, args }));
+  const client = scopedClient();
+  if (client === null) return []; // zone sans données (département pas encore construit)
+  return toRows<T>(await (client ?? db()).execute({ sql, args })); // hors portée : base locale complète, en développement
 }
 
 export async function queryOne<T = Row>(sql: string, args: InValue[] = []): Promise<T | null> {
@@ -63,6 +56,12 @@ export async function appQueryOne<T = Row>(sql: string, args: InValue[] = []): P
 export async function run(sql: string, args: InValue[] = []) {
   await ensureSchema();
   return db().execute({ sql, args });
+}
+
+/** Plusieurs écritures ensemble : toutes, ou aucune. */
+export async function runAll(stmts: { sql: string; args: InValue[] }[]) {
+  await ensureSchema();
+  return db().batch(stmts, "write");
 }
 
 /** Les écritures sont-elles refusées par la base (quota Turso atteint) ? */

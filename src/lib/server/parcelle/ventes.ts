@@ -39,9 +39,11 @@ async function communeSales(insee: string): Promise<LiveSale[]> {
     const dep = insee.startsWith("97") ? insee.slice(0, 3) : insee.slice(0, 2);
     const y = new Date().getFullYear();
     const out: LiveSale[] = [];
-    for (let year = Math.max(2021, y - 5); year <= y; year++) {
+    let lus = 0;
+    for (let year = y - 6; year <= y; year++) {
       const res = await fetch(`https://files.data.gouv.fr/geo-dvf/latest/csv/${year}/communes/${dep}/${insee}.csv`, { signal: AbortSignal.timeout(15000) });
-      if (!res.ok) continue;
+      if (!res.ok) continue; // année hors de la période publiée
+      lus++;
       const rows = parse(await res.text(), { columns: true, skip_empty_lines: true, relax_column_count: true }) as Record<string, string>[];
       const byMut = new Map<string, Record<string, string>[]>();
       for (const r of rows) byMut.set(r.id_mutation, [...(byMut.get(r.id_mutation) ?? []), r]);
@@ -70,6 +72,7 @@ async function communeSales(insee: string): Promise<LiveSale[]> {
         });
       }
     }
+    if (!lus) throw new Error(`ventes de ${insee} indisponibles`); // à ne pas confondre avec « aucune vente »
     return out;
   });
 }

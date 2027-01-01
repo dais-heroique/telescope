@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Activity, Contact, Lead, Note, Sector, StageKey, Task } from "@/lib/crm/types";
 import { appQuery, appQueryOne, query, run } from "./db";
-import { withData } from "./shards";
+import { enLots, withData } from "./shards";
 
 /** Toutes les fonctions prennent d'abord le propriétaire des données (identifiant du compte) et ne renvoient que ses lignes. */
 export const newId = () => randomUUID().replace(/-/g, "").slice(0, 16);
@@ -26,20 +26,25 @@ const LEAD_SELECT = `select l.id, l.idu, l.title, l.stage, l.contact_id, c.name 
 async function withParcels(rows: LeadRow[]): Promise<LeadRow[]> {
   const idus = [...new Set(rows.map((r) => r.idu))];
   if (!idus.length) return rows;
+  const found = new Map<string, Pick<LeadRow, "adresse" | "score" | "contenance" | "lon" | "lat">>();
+  const fin = Date.now() + 15_000;
   try {
-    const found = new Map<string, Pick<LeadRow, "adresse" | "score" | "contenance" | "lon" | "lat">>();
-    await withData({ idus }, async () => {
-      for (let i = 0; i < idus.length; i += 400) {
-        const chunk = idus.slice(i, i + 400);
-        for (const p of await query<{ idu: string } & Pick<LeadRow, "adresse" | "score" | "contenance" | "lon" | "lat">>(
-          `select idu, adresse, score, contenance, lon, lat from parcelles where idu in (${chunk.map(() => "?").join(",")})`, chunk,
-        )) found.set(p.idu, p);
-      }
-    });
-    return rows.map((r) => ({ ...r, ...(found.get(r.idu) ?? {}) }));
-  } catch {
-    return rows; // parcelle absente de la base embarquée : le CRM reste utilisable
+    // Parcelles dispersées : lues par petits lots, sans jamais faire attendre le CRM trop longtemps
+    for (const lot of await enLots(idus)) {
+      if (Date.now() > fin) break;
+      await withData({ idus: lot }, async () => {
+        for (let i = 0; i < lot.length; i += 400) {
+          const chunk = lot.slice(i, i + 400);
+          for (const p of await query<{ idu: string } & Pick<LeadRow, "adresse" | "score" | "contenance" | "lon" | "lat">>(
+            `select idu, adresse, score, contenance, lon, lat from parcelles where idu in (${chunk.map(() => "?").join(",")})`, chunk,
+          )) found.set(p.idu, p);
+        }
+      });
+    }
+  } catch (e) {
+    console.warn("[crm] parcelles illisibles :", e instanceof Error ? e.message : e); // le CRM reste utilisable sans leurs adresses
   }
+  return rows.map((r) => ({ ...r, ...(found.get(r.idu) ?? {}) }));
 }
 const toLead = (r: LeadRow): Lead => ({
   id: r.id, idu: r.idu, title: r.title, stage: r.stage, contactId: r.contact_id, contactName: r.contact_name, assignedTo: r.assigned_to, value: r.value,

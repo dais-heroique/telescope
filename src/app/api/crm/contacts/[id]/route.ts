@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { route } from "@/lib/server/api";
-import { run } from "@/lib/server/db";
+import { run, runAll } from "@/lib/server/db";
 
 export const runtime = "nodejs";
 
@@ -12,6 +12,9 @@ export const PATCH = route<{ id: string }, z.infer<typeof patch>>({ body: patch 
   return { ok: true };
 });
 export const DELETE = route<{ id: string }>({}, async ({ params, user }) => {
-  await run("delete from contacts where id = ? and owner = ?", [params.id, user.id]);
+  await runAll([
+    { sql: "update leads set contact_id = null where contact_id = ? and owner = ?", args: [params.id, user.id] },
+    { sql: "delete from contacts where id = ? and owner = ?", args: [params.id, user.id] },
+  ]);
   return { ok: true };
 });

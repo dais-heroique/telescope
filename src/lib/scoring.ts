@@ -1,4 +1,5 @@
 import { SCORING } from "../../config/scoring";
+import { debutVentes } from "./data/dvf";
 
 export interface ScoreInput {
   nbBatiments: number;
@@ -38,7 +39,7 @@ export interface Factor {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const r1 = (n: number) => Math.round(n * 10) / 10;
+const r1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("fr-FR");
 
 /** Score 0–100 + facteurs explicables. Fonction pure (testée). */
 export function scoreParcel(f: ScoreInput, c: CommuneContext): { score: number; factors: Factor[] } {
@@ -49,7 +50,7 @@ export function scoreParcel(f: ScoreInput, c: CommuneContext): { score: number; 
     if (p !== 0) factors.push({ label, points: p, detail });
   };
 
-  // 1. Détention (fenêtre DVF = juillet 2021 → aujourd'hui)
+  // 1. Détention (les ventes publiées couvrent cinq ans)
   const built = f.nbBatiments > 0;
   if (!f.collectifCopro) {
     if (f.holdYears !== null) {
@@ -60,7 +61,7 @@ export function scoreParcel(f: ScoreInput, c: CommuneContext): { score: number; 
         add("Durée de détention", S.holding.rampMaxPoints * t, `${r1(f.holdYears)} ans depuis la dernière vente`);
       }
     } else if (built) {
-      add("Durée de détention", S.holding.unknownPoints, `aucune vente depuis juillet 2021 (≥ ${r1(S.holding.unknownSaleYears)} ans)`);
+      add("Durée de détention", S.holding.unknownPoints, `aucune vente depuis ${debutVentes()}`);
     }
   }
 

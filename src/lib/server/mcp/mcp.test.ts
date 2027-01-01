@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ACCESS_USER } from "../auth";
+import { ACCESS_USER, accessVersion } from "../auth";
 import { authorize, registerClient, token } from "./oauth";
 import { handleMessage } from "./server";
 
 beforeAll(() => {
   process.env.AUTH_SECRET = "test-secret-test-secret-test-secret";
+  process.env.ACCESS_CODE = "code-d-essai";
 });
 
 const user = { id: ACCESS_USER, email: ACCESS_USER, name: null, isAdmin: true, deps: null, plan: "pro" as const };
@@ -25,7 +26,7 @@ describe("OAuth du connecteur Claude", () => {
     const base = { client_id: c.client_id, redirect_uri: redirect, response_type: "code", code_challenge: challenge(verifier), code_challenge_method: "S256", state: "s1" };
     expect(await authorize({ ...base, redirect_uri: "https://autre.example/cb" }, user)).toMatchObject({ status: 400 });
     expect(await authorize({ ...base, code_challenge_method: "plain" }, user)).toMatchObject({ status: 400 });
-    const ok = await authorize(base, user);
+    const ok = await authorize(base, user, accessVersion()!);
     expect("redirectTo" in ok).toBe(true);
     const code = new URL((ok as { redirectTo: string }).redirectTo).searchParams.get("code")!;
     const bad = await token({ grant_type: "authorization_code", code, redirect_uri: redirect, client_id: c.client_id, code_verifier: "autre" });
@@ -35,6 +36,10 @@ describe("OAuth du connecteur Claude", () => {
     const refreshed = await token({ grant_type: "refresh_token", refresh_token: String(good.body.refresh_token) });
     expect(refreshed.status).toBe(200);
     expect((await token({ grant_type: "refresh_token", refresh_token: String(good.body.access_token) })).status).toBe(400);
+    // Changer le code d'accès annule les sessions et les connexions ouvertes avec l'ancien
+    process.env.ACCESS_CODE = "nouveau-code";
+    expect((await token({ grant_type: "refresh_token", refresh_token: String(good.body.refresh_token) })).status).toBe(400);
+    process.env.ACCESS_CODE = "code-d-essai";
   });
 });
 

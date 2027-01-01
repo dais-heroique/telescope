@@ -59,6 +59,7 @@ export async function ingestSitadel(dep: string) {
       const etat = `"${cols.find((c) => ["ETAT_DAU", "ETAT_PD", "ETAT_PA"].includes(c))}"`;
       const type = cols.includes("TYPE_DAU") ? `"TYPE_DAU"` : f.kind === "demolir" ? `'PD'` : `'PA'`;
       await copyCsvToStaging(sql, "stg_sitadel", Readable.fromWeb(res.body as never), { delimiter: ";", select: cols });
+      await sql.unsafe(`delete from stg_sitadel where ${etat} = '4'`); // permis annulés : ils ne donnent aucun droit
       const refs = [1, 2, 3, 4, 5, 6].filter((i) => cols.includes(`SEC_CADASTRE${i}`));
 
       await sql.unsafe(

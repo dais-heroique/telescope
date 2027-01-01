@@ -25,6 +25,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
   const commun = user !== null && req.nextUrl.searchParams.get("k") === cleTuiles(user.deps);
   const headers = { "Cache-Control": commun ? "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400" : "private, max-age=300", "Content-Type": "application/x-protobuf" };
   if (zi < MIN_ZOOM[layer as TileLayer]) return new NextResponse(null, { status: 204, headers });
+  // Tuile vide : parfois un département en cours de construction ou une source momentanément absente, d'où une mémoire courte
+  const vide = () => new NextResponse(null, { status: 204, headers: { ...headers, "Cache-Control": commun ? "public, max-age=60, s-maxage=300" : "private, max-age=60" } });
 
   let filters;
   try {
@@ -36,17 +38,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
     const l = layer as TileLayer;
     const wide = isWide(l, zi) ? await withOverview(tileBBox(zi, xi, yi), landCanMatch(filters), async (files) => ({ mvt: await renderWideTile(files, l, zi, xi, yi, filters) })) : null;
     // Département sans fichier de vue large : on se rabat sur les morceaux détaillés, aux zooms où ils suffisent
-    if (!wide && isWide(l, zi) && zi < 12) return new NextResponse(null, { status: 204, headers });
+    if (!wide && isWide(l, zi) && zi < 12) return vide();
     const mvt = wide ? wide.mvt : isExternalLayer(layer)
       ? await renderTile(layer as TileLayer, zi, xi, yi, filters)
       : await withData({ bbox: tileBBox(zi, xi, yi) }, () => renderTile(layer as TileLayer, zi, xi, yi, filters));
-    if (!mvt || mvt.length === 0) return new NextResponse(null, { status: 204, headers });
+    if (!mvt || mvt.length === 0) return vide();
     // `gz=1` : tuile compressée, décompressée par la carte (voir src/lib/map/tile-protocol.ts)
     if (req.nextUrl.searchParams.get("gz")) return new Response(new Uint8Array(gzipSync(mvt, { level: 5 })), { headers: { ...headers, "Content-Type": "application/gzip" } });
     return new Response(new Uint8Array(mvt), { headers });
   } catch (e) {
-    if (e instanceof ScopeTooWide) return new NextResponse(null, { status: 204, headers });
-    if (e instanceof HorsZone) return new NextResponse(null, { status: 204, headers });
+    if (e instanceof ScopeTooWide || e instanceof HorsZone) return vide();
     if (e instanceof ScopeBusy) return new NextResponse(null, { status: 503, headers: { "Retry-After": "2" } });
     console.error("tile error", layer, zi, xi, yi, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "erreur serveur" }, { status: 500 });

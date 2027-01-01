@@ -7,7 +7,7 @@ import { exportSelect, searchParcels, searchSchema } from "@/lib/server/search";
 import { gardeZone } from "@/lib/server/garde";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 180; // 100 000 lignes en Excel : près d'une minute
 
 const bodySchema = searchSchema.omit({ limit: true, offset: true }).extend({
   format: z.enum(["csv", "xlsx"]),

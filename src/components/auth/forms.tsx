@@ -155,15 +155,18 @@ export function AuthorizeForm({ params, compte, site, pro }: { params: Record<st
       </AuthCard>
     );
   if (!site) return <AuthCard title="Lien incomplet" intro="Relancez la connexion depuis Claude.">{null}</AuthCard>;
+  // N'importe quel site peut demander cet accès : le nom « Claude » n'est affiché que pour les siens, et pour Claude Code, qui répond sur l'ordinateur même
+  const claude = /(^|\.)claude\.(ai|com)$/.test(site) || site === "localhost" || site === "127.0.0.1";
+  const qui = claude ? "Claude" : site;
   return (
     <AuthCard
-      title="Connecter Claude à Conforva"
-      intro={<>Claude pourra consulter la carte, les fiches et les études, et lire ou compléter votre CRM quand vous le lui demandez. Accès donné par <strong className="text-foreground">{compte}</strong>, avec retour vers <strong className="text-foreground">{site}</strong>.</>}
+      title={claude ? "Connecter Claude à Conforva" : `Donner accès à ${site} ?`}
+      intro={<>{claude ? "" : "Attention, cette demande ne vient pas de Claude. Refusez si vous ne connaissez pas ce site. "}{qui} pourra consulter la carte, les fiches et les études, et lire ou compléter votre CRM. Accès donné par <strong className="text-foreground">{compte}</strong>, avec retour vers <strong className="text-foreground">{site}</strong>.</>}
       footer={<p>Vous n&apos;avez rien demandé ? <Link href="/carte">Refuser et revenir à Conforva</Link></p>}
     >
       <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const r = await submit("/api/oauth/authorize", params); if (r.ok && r.redirectTo) window.location.href = r.redirectTo; }}>
         <FormError>{error}</FormError>
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Connexion…" : "Autoriser Claude"}</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Connexion…" : `Autoriser ${qui}`}</Button>
       </form>
     </AuthCard>
   );

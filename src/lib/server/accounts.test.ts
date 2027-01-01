@@ -41,6 +41,16 @@ describe("comptes", () => {
     expect(await A.createAccount("a@exemple.fr", null, "autre mot de passe")).toBeNull();
   });
 
+  it("réinscription sur une adresse jamais confirmée : le dernier mot de passe compte, sauf si le compte a déjà servi", async () => {
+    const c = (await A.createAccount("c@exemple.fr", "Intrus", "mot de passe intrus"))!;
+    const repris = await A.reprendreInscription(c, "Vraie personne", "six lapins blancs");
+    expect(repris).toMatchObject({ id: c.id, name: "Vraie personne", session_version: 2 });
+    expect(await P.checkPassword("six lapins blancs", repris.password_hash)).toBe(true);
+    await A.touchLogin(c.id);
+    expect((await A.reprendreInscription(repris, null, "sept renards roux")).password_hash).toBe(repris.password_hash);
+    await A.deleteAccount(c.id);
+  });
+
   it("sépare les données de deux comptes, même sur la même parcelle", async () => {
     const [a, b] = [(await A.accountByEmail("a@exemple.fr"))!, (await A.createAccount("b@exemple.fr", null, "quatre chiens gris"))!];
     for (const [u, id] of [[a, "la"], [b, "lb"]] as const) await D.run("insert into leads (id, owner, idu) values (?,?,?)", [id, u.id, "74010000BY0129"]);

@@ -2,18 +2,19 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { route } from "@/lib/server/api";
 import { newId } from "@/lib/server/crm";
-import { appQueryOne, query, run } from "@/lib/server/db";
+import { IDU_RE } from "@/lib/data/parsers";
+import { appQueryOne, query, runAll } from "@/lib/server/db";
 import { buildLetters, getSettings, type ParcelOwnerRow } from "@/lib/server/letters";
 import { renderLettersPdf } from "@/lib/server/letters-pdf";
 import { searchParcels, searchSchema } from "@/lib/server/search";
-import { withData } from "@/lib/server/shards";
+import { enLots, withData } from "@/lib/server/shards";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const body = z.object({
   templateId: z.string().max(40),
-  idus: z.array(z.string().regex(/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/)).max(500).optional(),
+  idus: z.array(z.string().regex(IDU_RE)).max(500).optional(),
   search: searchSchema.omit({ limit: true, offset: true }).optional(),
   format: z.enum(["pdf", "csv", "preview"]),
 });
@@ -28,8 +29,8 @@ export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
 
   let rows: ParcelOwnerRow[];
   if (body.idus?.length) {
-    const idus = body.idus;
-    rows = await withData({ idus }, () => query<ParcelOwnerRow>(`select ${COLS} from parcelles f where f.idu in (${idus.map(() => "?").join(",")})`, idus));
+    rows = [];
+    for (const idus of await enLots([...new Set(body.idus)])) rows.push(...(await withData({ idus }, () => query<ParcelOwnerRow>(`select ${COLS} from parcelles f where f.idu in (${idus.map(() => "?").join(",")})`, idus))));
   } else if (body.search) {
     const res = await searchParcels<ParcelOwnerRow>({ ...body.search, limit: 500, offset: 0 }, { columns: COLS, rawLimit: 500 });
     if (res.tooWide) return NextResponse.json({ error: "zone trop large" }, { status: 400 });
@@ -44,17 +45,19 @@ export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
   }
   if (!letters.length) return NextResponse.json({ error: "tous les destinataires sont exclus (opposition ou doublons)" }, { status: 400 });
 
+  // L'historique n'est écrit qu'une fois le fichier prêt
   const batch = newId();
-  for (const l of letters) {
-    await run("insert into mailings (id, owner, batch_id, idu, template_id, recipient, address, kind, created_by) values (?,?,?,?,?,?,?,?,?)", [newId(), user.id, batch, l.recipient.idu, tpl.id, l.recipient.destinataire, l.recipient.ligneAdresse, body.format, user.email]);
-  }
+  const noter = () =>
+    runAll(letters.map((l) => ({ sql: "insert into mailings (id, owner, batch_id, idu, template_id, recipient, address, kind, created_by) values (?,?,?,?,?,?,?,?,?)", args: [newId(), user.id, batch, l.recipient.idu, tpl.id, l.recipient.destinataire, l.recipient.ligneAdresse, body.format, user.email] })));
   const stamp = new Date().toISOString().slice(0, 10);
   const headers = { "X-Letters": String(letters.length), "X-Excluded": String(excludedOpposition), "X-Duplicates": String(duplicates) };
   if (body.format === "pdf") {
     const pdf = await renderLettersPdf(letters.map((l) => ({ recipient: l.recipient, subject: l.subject, body: l.body, date: l.vars.date })), settings);
+    await noter();
     return new Response(new Uint8Array(pdf), { headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="courriers-${stamp}.pdf"` } });
   }
   const head = ["destinataire", "adresse_destinataire", "societe", "adresse_bien", "reference_cadastrale", "commune", "surface_m2", "objet", "texte"];
   const lines = [head.join(";"), ...letters.map((l) => [l.recipient.destinataire, l.recipient.ligneAdresse, l.recipient.societe, l.recipient.adresseBien, l.recipient.reference, l.recipient.commune, l.recipient.surface, l.subject, l.body.replace(/\n/g, " ")].map(csvCell).join(";"))];
+  await noter();
   return new Response("﻿" + lines.join("\r\n"), { headers: { ...headers, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="publipostage-${stamp}.csv"` } });
 });

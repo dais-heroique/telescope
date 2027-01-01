@@ -16,7 +16,7 @@ export type LetterVars = Record<string, string>;
 
 /** Remplace {{variable}} ; une variable inconnue est laissée visible (« {{x}} ») pour être repérée à l'aperçu. */
 export function renderTemplate(text: string, vars: LetterVars): string {
-  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (m, k: string) => (k in vars ? vars[k] : m));
+  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (m, k: string) => (Object.hasOwn(vars, k) ? vars[k]! : m));
 }
 
 /** Paragraphes séparés par une ligne vide ; les retours à la ligne simples sont conservés. */
@@ -28,6 +28,9 @@ export function toParagraphs(text: string): string[] {
 export function addressKey(address: string): string {
   return address.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
+
+/** La même, sans code postal : une adresse enregistrée avec et l'autre sans désignent le même lieu. */
+export const addressKeySansCp = (address: string): string => addressKey(address).replace(/(?<=\S) \d{5}\b/g, "").trim();
 
 export const DEFAULT_TEMPLATE = {
   name: "Prospection propriétaire",

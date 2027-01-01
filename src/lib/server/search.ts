@@ -69,11 +69,11 @@ export async function searchParcels<T = ListRow>(p: SearchParams, opts: { column
   const idx = rangeIndexSql("idx_parcelles", r, [...LEVELS.parcelles], { table: "parcelles", idCol: "idu", xCol: "t16x", yCol: "t16y" });
   const w = buildWhere(p.filters);
   const rawLimit = opts.rawLimit ?? RAW_LIMIT;
-  let rows: (T & { lon: number; lat: number })[];
+  let rows: (T & { _lon: number; _lat: number })[];
   try {
     rows = await withData({ bbox: bb }, () =>
-      query<T & { lon: number; lat: number }>(
-        `select ${opts.columns ?? LIST_COLUMNS} from parcelles f
+      query<T & { _lon: number; _lat: number }>(
+        `select ${opts.columns ?? LIST_COLUMNS}, f.lon as _lon, f.lat as _lat from parcelles f
          where f.idu in (${idx.sql}) and f.lon between ? and ? and f.lat between ? and ?${opts.insee ? " and f.insee = ?" : ""}${w.text}
          order by ${SORTS[p.sort]} limit ${rawLimit}`,
         [...idx.args, bb[0], bb[2], bb[1], bb[3], ...(opts.insee ? [opts.insee] : []), ...w.params],
@@ -84,13 +84,13 @@ export async function searchParcels<T = ListRow>(p: SearchParams, opts: { column
     throw e;
   }
   const poly: GeoJSON.Polygon | null = p.polygon ?? null;
-  const inside = poly ? rows.filter((x) => pointInGeometry([x.lon, x.lat], poly)) : rows;
+  const inside = poly ? rows.filter((x) => pointInGeometry([x._lon, x._lat], poly)) : rows;
+  for (const x of inside as Partial<(typeof rows)[number]>[]) { delete x._lon; delete x._lat; }
   return { rows: inside, total: inside.length, truncated: rows.length >= rawLimit, tooWide: false };
 }
 
 export function exportSelect(keys: string[]): { sql: string; cols: typeof EXPORT_COLUMNS } {
   const cols = EXPORT_COLUMNS.filter((c) => keys.includes(c.key));
   const use = cols.length ? cols : EXPORT_COLUMNS.filter((c) => c.default);
-  // lon/lat toujours sélectionnés (découpe par polygone)
-  return { sql: `${use.map((c) => `${c.sql} as ${c.key}`).join(", ")}, f.lon as _lon, f.lat as _lat`, cols: use };
+  return { sql: use.map((c) => `${c.sql} as ${c.key}`).join(", "), cols: use };
 }

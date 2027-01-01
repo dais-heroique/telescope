@@ -45,8 +45,9 @@ export async function synchroniser(accountId: string): Promise<{ abo: Abonnement
   const ouverts = data.filter((s) => OUVERTS.includes(s.status) && planDe(s));
   const sub = PLANS.map((p) => ouverts.find((s) => planDe(s) === p)).findLast(Boolean) ?? null;
   const fin = sub ? (sub.cancel_at ?? sub.items.data[0]?.current_period_end ?? sub.current_period_end ?? null) : null;
+  // Client supprimé chez Stripe : le statut connu reste, pour que l'essai gratuit ne recommence pas
   await run("update subscriptions set subscription_id = ?, plan = ?, status = ?, period_end = ?, cancel_at_end = ?, checked_at = unixepoch() where account_id = ?", [
-    sub?.id ?? null, sub ? planDe(sub) : null, sub?.status ?? data[0]?.status ?? null, fin, sub && (sub.cancel_at_period_end || sub.cancel_at) ? 1 : 0, accountId,
+    sub?.id ?? null, sub ? planDe(sub) : null, sub?.status ?? data[0]?.status ?? connu.status, fin, sub && (sub.cancel_at_period_end || sub.cancel_at) ? 1 : 0, accountId,
   ]);
   oublier(accountId);
   return { abo: (await lire(accountId)) ?? null, sub };

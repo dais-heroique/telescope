@@ -29,7 +29,7 @@ export type ThemeId = "prix" | "score" | "dpe" | "proprietaires" | "aucun";
 export interface ThemeDef { id: ThemeId; label: string; description: string; legend: LegendEntry[]; note?: string }
 
 export const THEMES: ThemeDef[] = [
-  { id: "prix", label: "Prix au m²", description: "Prix des ventes enregistrées depuis 2021", legend: PRIX_BINS, note: "De loin : prix médian du secteur. De près : dernière vente de chaque parcelle." },
+  { id: "prix", label: "Prix au m²", description: "Prix des ventes enregistrées depuis cinq ans", legend: PRIX_BINS, note: "De loin : prix médian du secteur. De près : dernière vente de chaque parcelle." },
   { id: "score", label: "Probabilité de vente", description: "Où les propriétaires vendront sans doute bientôt", legend: SCORE_BINS, note: "Estimation Conforva, à prendre comme une indication." },
   { id: "dpe", label: "Énergie (DPE)", description: "Étiquettes énergie, de A à G", legend: Object.entries(DPE_COLORS).map(([label, color]) => ({ color, label })), note: "De loin : étiquette médiane du secteur." },
   { id: "proprietaires", label: "Propriétaires", description: "Sociétés privées et organismes publics", legend: [{ color: OWNER_COLORS.societe, label: "société privée" }, { color: OWNER_COLORS.public, label: "public ou HLM" }], note: "Sans couleur : particuliers et copropriétés. De loin : plus c'est foncé, plus il y en a." },

@@ -9,14 +9,16 @@ export const offreRequise = (min: Plan) => NextResponse.json({ error: min !== "e
  * À appeler au début des routes de données : réponse de refus, ou `null` si la personne a l'offre demandée.
  * Base des comptes injoignable : la carte reste consultable (le middleware a déjà vérifié la signature de la session).
  */
-export async function garde(min: Plan = "essentiel"): Promise<NextResponse | null> {
+export const garde = async (min: Plan = "essentiel"): Promise<NextResponse | null> => (await entree(min)).refus;
+
+async function entree(min: Plan): Promise<{ refus: NextResponse | null; user: User | null }> {
   try {
     const user = await getUser();
-    if (!user) return NextResponse.json({ error: "non authentifié" }, { status: 401 });
-    return couvre(user.plan, min) ? null : offreRequise(min);
+    if (!user) return { refus: NextResponse.json({ error: "non authentifié" }, { status: 401 }), user };
+    return { refus: couvre(user.plan, min) ? null : offreRequise(min), user };
   } catch (e) {
     console.error("[garde]", e instanceof Error ? e.message : e);
-    return min === "essentiel" ? null : NextResponse.json({ error: "Service momentanément indisponible, réessayez." }, { status: 503 });
+    return { refus: min === "essentiel" ? null : NextResponse.json({ error: "Service momentanément indisponible, réessayez." }, { status: 503 }), user: null };
   }
 }
 
@@ -24,9 +26,8 @@ export const refusZone = (e: HorsZone) => NextResponse.json({ error: e.message, 
 
 /** Comme `garde`, puis exécute `fn` limitée aux départements de la personne. `user` est `null` si la base des comptes ne répond pas. */
 export async function gardeZone(min: Plan, fn: (user: User | null) => Promise<Response>): Promise<Response> {
-  const refus = await garde(min);
+  const { refus, user } = await entree(min);
   if (refus) return refus;
-  const user = await getUser().catch(() => null);
   try {
     return await dansZone(user?.deps ?? null, () => fn(user));
   } catch (e) {

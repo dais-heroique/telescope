@@ -18,6 +18,6 @@ export default async function Page({ searchParams }: P) {
     const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])));
     redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${qs}`)}`);
   }
-  const site = params.client_id && params.code_challenge && params.redirect_uri && URL.canParse(params.redirect_uri) ? new URL(params.redirect_uri).host : null;
+  const site = params.client_id && params.code_challenge && params.redirect_uri && URL.canParse(params.redirect_uri) ? new URL(params.redirect_uri).hostname : null;
   return <div className={titre.variable}><AuthorizeForm pro={couvre(user.plan, "pro")} params={params} site={site} compte={user.id === ACCESS_USER ? "le code d'accès" : user.email} /></div>;
 }

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { resolveUser, signJwt, verifyJwt, type User } from "../auth";
+import { resolveUser, signJwt, verifyJwt, type User, type Version } from "../auth";
 
 /**
  * OAuth 2.1 sans état pour le connecteur Claude (MCP) : tout est dans des jetons signés (AUTH_SECRET), annulés avec les sessions du compte.
@@ -56,7 +56,7 @@ export interface AuthorizeInput {
 }
 
 /** Vérifie la demande d'autorisation pour l'utilisateur connecté ; renvoie l'adresse de retour (avec le code d'autorisation) ou une erreur. */
-export async function authorize(input: AuthorizeInput, user: User, version?: number): Promise<{ redirectTo: string } | { error: string; status: number }> {
+export async function authorize(input: AuthorizeInput, user: User, version?: Version): Promise<{ redirectTo: string } | { error: string; status: number }> {
   const client = input.client_id ? await verifyJwt(input.client_id, "mcp-client") : null;
   const ru = (client?.ru as string[] | undefined) ?? [];
   if (!client || !input.redirect_uri || !ru.includes(input.redirect_uri)) return { error: "Demande d'autorisation invalide (client inconnu).", status: 400 };

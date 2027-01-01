@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { emailSchema } from "@/lib/auth/rules";
 import { accountByEmail, touchLogin } from "@/lib/server/accounts";
-import { accessCodeOk, ACCESS_USER, openSession } from "@/lib/server/auth";
+import { accessCodeOk, accessVersion, ACCESS_USER, openSession } from "@/lib/server/auth";
 import { fail, publicRoute, tooMany } from "@/lib/server/auth-route";
 import { mailEnabled, sendVerification } from "@/lib/server/mailer";
 import { checkPassword } from "@/lib/server/password";
@@ -19,7 +19,7 @@ export const POST = publicRoute(body, async ({ ip, body }) => {
     if (!(await allow("code", ip, 8, 600)) || !(await allow("code-total", "tous", 300, 86400))) return tooMany();
     if (!accessCodeOk(body.code.trim())) return fail(401, "Code incorrect.");
     await clear("code", ip);
-    return openSession(NextResponse.json({ ok: true }), ACCESS_USER);
+    return openSession(NextResponse.json({ ok: true }), ACCESS_USER, accessVersion()!);
   }
   if (!(await allow("login-ip", ip, 30, 900)) || !(await allow("login", body.email, 10, 900))) return tooMany();
   const account = await accountByEmail(body.email);

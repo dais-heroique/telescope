@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { IDU_RE } from "@/lib/data/parsers";
 import { getBase } from "@/lib/server/parcelle/base";
 import { HorsZone, ScopeBusy, withData } from "@/lib/server/shards";
 import { gardeZone } from "@/lib/server/garde";
@@ -7,9 +8,10 @@ export const runtime = "nodejs";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ idu: string }> }) {
   return gardeZone("essentiel", async () => {
-  const { idu } = await ctx.params;
+  const idu = (await ctx.params).idu.toUpperCase();
+  if (!IDU_RE.test(idu)) return NextResponse.json({ error: "parcelle introuvable" }, { status: 404 });
   try {
-    const base = await withData({ idus: [idu.toUpperCase()], near: true }, () => getBase(idu.toUpperCase()));
+    const base = await withData({ idus: [idu], near: true }, () => getBase(idu));
     if (!base) return NextResponse.json({ error: "parcelle introuvable" }, { status: 404 });
     return NextResponse.json(base, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {

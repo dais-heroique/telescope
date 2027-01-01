@@ -1,6 +1,6 @@
 import { getJson } from "./download";
 
-interface Resource {
+export interface Resource {
   title: string;
   format: string;
   url: string;
@@ -11,6 +11,9 @@ interface Dataset {
   last_modified: string;
   resources: Resource[];
 }
+
+/** Fichiers actuellement publiés dans un jeu de données (`id` : identifiant ou nom court). */
+export const listResources = async (id: string) => (await getJson<Dataset>(`https://www.data.gouv.fr/api/1/datasets/${id}/`)).resources;
 
 /**
  * Les URLs `static.data.gouv.fr/resources/...` changent à chaque publication :

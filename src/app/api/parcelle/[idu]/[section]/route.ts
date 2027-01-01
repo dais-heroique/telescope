@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { IDU_RE } from "@/lib/data/parsers";
 import { getBase } from "@/lib/server/parcelle/base";
 import { HorsZone, ScopeBusy, withData } from "@/lib/server/shards";
 import { getBati } from "@/lib/server/parcelle/bati";
@@ -30,13 +31,15 @@ const params = z.object({
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ idu: string; section: string }> }) {
   return gardeZone("essentiel", async () => {
-  const { idu, section } = await ctx.params;
+  const { section, ...p } = await ctx.params;
+  const idu = p.idu.toUpperCase();
+  if (!IDU_RE.test(idu)) return NextResponse.json({ error: "parcelle introuvable" }, { status: 404 });
   if (!SECTIONS.includes(section as Section)) return NextResponse.json({ error: "section inconnue" }, { status: 404 });
   const q = params.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!q.success) return NextResponse.json({ error: "paramètres invalides" }, { status: 400 });
   try {
-    return await withData({ idus: [idu.toUpperCase()], near: true }, async () => {
-    const base = await getBase(idu.toUpperCase());
+    return await withData({ idus: [idu], near: true }, async () => {
+    const base = await getBase(idu);
     if (!base) return NextResponse.json({ error: "parcelle introuvable" }, { status: 404 });
     const data = await {
       synthese: () => getSynthese(base),

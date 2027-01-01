@@ -15,6 +15,6 @@ describe("règles des comptes", () => {
   });
   it("ne redirige jamais hors du site", () => {
     expect(safeNext("/crm?x=1")).toBe("/crm?x=1");
-    for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/\t/evil.example", null, ""]) expect(safeNext(bad)).toBe("/carte");
+    for (const bad of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/\t/evil.example", "/.//evil.example", "/x/..//evil.example", null, ""]) expect(safeNext(bad)).toBe("/carte");
   });
 });

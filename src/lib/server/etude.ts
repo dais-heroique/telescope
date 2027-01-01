@@ -1,4 +1,6 @@
 import type { Etude } from "@/lib/etude-types";
+import { debutVentes, SANS_VENTES } from "@/lib/data/dvf";
+import { depOf } from "@/lib/geo/departements";
 import { latToTileY, lonToTileX } from "@/lib/geo/tile-index";
 import { pointInGeometry } from "@/lib/parcelle/geo";
 import { cached, fetchJson, soft } from "./cache";
@@ -39,8 +41,7 @@ async function buildEtudeScoped(scope: EtudeScope): Promise<Etude> {
     label = c?.nom ? `${c.nom} (${insee})` : `Commune ${insee}`;
   } else {
     poly = scope.polygon;
-    const pts = poly.coordinates[0];
-    bb = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+    bb = polygonBBox(poly);
     label = "Zone dessinée";
   }
   const inside = <T extends { lon: number | null; lat: number | null }>(rows: T[]) => (poly ? rows.filter((r) => r.lon !== null && r.lat !== null && pointInGeometry([r.lon, r.lat], poly!)) : rows);
@@ -68,7 +69,7 @@ async function buildEtudeScoped(scope: EtudeScope): Promise<Etude> {
     byType: [...new Set(dvf.map((r) => r.t ?? "Autre"))].map((t) => ({ type: t, n: dvf.filter((r) => (r.t ?? "Autre") === t).length, median: median(dvf.filter((r) => r.t === t && r.p).map((r) => r.p!)) })).sort((a, b) => b.n - a.n),
     byYear: [...byYearMap.entries()].sort((a, b) => a[0] - b[0]).map(([year, e]) => ({ year, maison: { n: e.nM, median: median(e.Maison) }, appartement: { n: e.nA, median: median(e.Appartement) } })),
   };
-  if (new Date().getMonth() < 12) notes.push("Les ventes DVF couvrent juillet 2021 → juin 2026 : les années 2021 et 2026 sont partielles.");
+  notes.push(insee && SANS_VENTES.has(depOf(insee)) ? "Les ventes ne sont pas publiées dans ce département (Alsace-Moselle, Mayotte)." : `Ventes enregistrées depuis ${debutVentes()}. La première et la dernière année peuvent être incomplètes : leur nombre de ventes ne se compare pas aux autres.`);
 
   // ── Parcelles : détention et DPE ──
   type P = { hold_years: number | null; nb_batiments: number; dpe_latest: string | null; lon: number; lat: number };
@@ -76,8 +77,8 @@ async function buildEtudeScoped(scope: EtudeScope): Promise<Etude> {
   if (insee) parcels = await query<P>("select hold_years, nb_batiments, dpe_latest, lon, lat from parcelles where insee = ?", [insee]);
   else parcels = (await searchParcels<P>({ filters: {}, polygon: poly as never, sort: "score", limit: 500, offset: 0 }, { columns: "f.hold_years, f.nb_batiments, f.dpe_latest, f.lon, f.lat", rawLimit: 200_000 })).rows;
   const built = parcels.filter((p) => p.nb_batiments > 0);
-  const buckets = [["< 2 ans", 0, 2], ["2 – 5 ans", 2, 5], ["5 – 10 ans", 5, 10], ["10 ans et +", 10, Infinity]] as const;
-  const detention = [...buckets.map(([label, a, b]) => ({ label, n: built.filter((p) => p.hold_years !== null && p.hold_years >= a && p.hold_years < b).length })), { label: "Pas de vente depuis 2021", n: built.filter((p) => p.hold_years === null).length }];
+  const buckets = [["Moins de 2 ans", 0, 2], ["2 à 3 ans", 2, 3], ["3 à 4 ans", 3, 4], ["4 ans et plus", 4, Infinity]] as const; // les ventes publiées ne remontent qu'à cinq ans
+  const detention = [...buckets.map(([label, a, b]) => ({ label, n: built.filter((p) => p.hold_years !== null && p.hold_years >= a && p.hold_years < b).length })), { label: `Aucune vente depuis ${debutVentes()}`, n: built.filter((p) => p.hold_years === null).length }];
   const dpe = ["A", "B", "C", "D", "E", "F", "G"].map((l) => ({ label: l, n: parcels.filter((p) => p.dpe_latest === l).length }));
 
   // ── Permis ──
@@ -113,7 +114,6 @@ async function buildEtudeScoped(scope: EtudeScope): Promise<Etude> {
     );
     social = { logements: n };
   } else notes.push("Démographie et parc social disponibles pour une étude de commune.");
-  notes.push("Revenus (Filosofi) : non intégrés dans cette version.");
 
   return {
     label,

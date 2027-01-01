@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+/** Identifiant de l'espace commun ouvert par le code d'accès (il sert aussi d'adresse, sans en être une vraie). */
+export const ACCESS_USER = "acces@vigie";
+/** Nom court d'une personne, d'après son adresse. */
+export const nomCourt = (e: string | null | undefined) => (e === ACCESS_USER ? "Espace commun" : e ? e.split("@")[0]! : "—");
+
 export const PASSWORD_MIN = 10;
 const COMMON = ["motdepasse", "password", "azertyuiop", "qwertyuiop", "1234567890", "0123456789", "0000000000", "1111111111", "azerty1234", "azerty123456", "123456789a", "immobilier"];
 
@@ -20,7 +25,9 @@ export function safeNext(next: string | null | undefined, fallback = "/carte"): 
   if (!next || !next.startsWith("/")) return fallback;
   try {
     const u = new URL(next, "https://conforva.invalid");
-    return u.origin === "https://conforva.invalid" ? u.pathname + u.search + u.hash : fallback;
+    const interne = u.pathname + u.search + u.hash;
+    // « /.//ailleurs.fr » devient « //ailleurs.fr » une fois simplifié : le navigateur y verrait un autre site
+    return u.origin === "https://conforva.invalid" && !/^\/[/\\]/.test(interne) ? interne : fallback;
   } catch {
     return fallback;
   }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DPE_COLORS, PLU_COLORS, PLU_LABELS } from "@/config/layers";
 import { MODULES } from "@/config/modules";
+import { debutVentes } from "@/lib/data/dvf";
 import { describeFilters } from "@/lib/filter-labels";
 import { DPE_LABELS, FLAGS, parseNumber, PLU_TYPES, USAGES, USAGE_LABELS, type Filters } from "@/lib/filters";
 import { useUi } from "@/lib/store";
@@ -196,7 +197,7 @@ export function FiltersPanel() {
         </Section>
 
         <Section title="Prix et ventes" keys={["prix", "prixM2", "venduApres", "venduAvant", "sansVente", "detention"]} filters={filters}>
-          <Field label="Dernière vente" hint="Ventes enregistrées depuis juillet 2021.">
+          <Field label="Dernière vente" hint={`Ventes enregistrées depuis ${debutVentes()}.`}>
             <div className="flex flex-wrap gap-1">
               {([["moins d'un an", 1], ["moins de 2 ans", 2]] as const).map(([l, y]) => {
                 const on = filters.venduApres === ago(y) && !filters.venduAvant;

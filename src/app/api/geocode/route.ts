@@ -26,7 +26,7 @@ async function searchParcel(m: RegExpMatchArray): Promise<GeocodeHit[]> {
   const numero = numeroRaw.padStart(4, "0");
   const url = new URL("https://apicarto.ign.fr/api/cadastre/parcelle");
   url.search = new URLSearchParams({ code_insee: insee.toUpperCase(), section, numero, com_abs: comAbs }).toString();
-  const res = await fetch(url, { next: { revalidate: 86400 } });
+  const res = await fetch(url, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) return [];
   const json = (await res.json()) as { features?: { geometry: { type: string; coordinates: unknown }; properties: Record<string, unknown> }[] };
   return (json.features ?? []).slice(0, 1).map((f) => {
@@ -63,8 +63,8 @@ function coords(c: unknown): { centroidOf: [number, number] } {
 async function searchAddress(q: string): Promise<GeocodeHit[]> {
   const url = new URL("https://data.geopf.fr/geocodage/search");
   url.search = new URLSearchParams({ q, limit: "7", autocomplete: "1" }).toString();
-  const res = await fetch(url, { next: { revalidate: 3600 } });
-  if (!res.ok) return [];
+  const res = await fetch(url, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = (await res.json()) as {
     features?: { geometry: { coordinates: [number, number] }; properties: { label: string; context?: string; type: string; citycode?: string } }[];
   };
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
   const q = parsed.data.q;
   try {
     const m = q.match(PARCEL_RE);
-    const [parcel, addresses] = await Promise.all([m ? searchParcel(m) : Promise.resolve([]), searchAddress(q)]);
+    const [parcel, addresses] = await Promise.all([m ? searchParcel(m).catch(() => []) : [], m ? searchAddress(q).catch(() => []) : searchAddress(q)]);
     return NextResponse.json(
       { hits: [...parcel, ...addresses] },
       { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },

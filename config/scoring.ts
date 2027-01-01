@@ -6,8 +6,8 @@
 export const SCORING = {
   base: 10,
   /**
-   * Durée de détention. Le DVF ouvert ne remonte qu'à juillet 2021 : une durée n'est connue que si une vente existe
-   * dans cette fenêtre. Sans vente connue, le bien est détenu depuis au moins `unknownSaleYears` (signal positif forfaitaire).
+   * Durée de détention. Les ventes publiées ne remontent qu'à cinq ans : une durée n'est connue que si une vente existe
+   * dans cette période. Sans vente connue, le bien est détenu depuis au moins `unknownSaleYears` (signal positif forfaitaire).
    */
   holding: {
     unknownSaleYears: 5.3,

@@ -215,7 +215,7 @@ function EnergieTab({ base }: { base: ParcelBase }) {
           {q.data.passoire ? (
             <div className="flex gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <p>Passoire thermique : au moins un DPE F ou G valide. Interdiction de location : G dès le 01/01/2025, F dès le 01/01/2028, E dès le 01/01/2034.</p>
+              <p>Au moins un logement classé F ou G. Location interdite : G depuis le 1er janvier 2025, F à partir de 2028, E à partir de 2034.</p>
             </div>
           ) : q.data.dpe.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucun DPE rattaché à cette parcelle.</p>
@@ -227,7 +227,9 @@ function EnergieTab({ base }: { base: ParcelBase }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{d.type ?? d.kind} · {d.surface ? `${Math.round(d.surface)} m²` : "surface ?"}{d.conso ? ` · ${Math.round(d.conso)} kWh/m²/an` : ""}</p>
                   <p className="truncate text-muted-foreground">{d.adresse} · {fmtDate(d.date)}{d.ges ? ` · GES ${d.ges}` : ""}</p>
-                  {d.banDate && <p className="text-red-600 dark:text-red-400">Interdiction de location : {fmtDate(d.banDate)}</p>}
+                  {d.remplace
+                    ? <p className="text-muted-foreground">Remplacé par un DPE plus récent</p>
+                    : d.banDate && d.kind !== "tertiaire" && <p className="text-red-600 dark:text-red-400">Interdiction de location : {fmtDate(d.banDate)}</p>}
                 </div>
               </li>
             ))}

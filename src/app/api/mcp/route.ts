@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
   if (body === null) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON invalide" } }, { status: 400 });
   const ctx = { origin, user };
   if (Array.isArray(body)) {
+    if (!body.length || body.length > 20) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Un lot contient de 1 à 20 messages." } }, { status: 400 });
     const replies = (await Promise.all(body.map((m) => handleMessage(m, ctx)))).filter((r) => r !== null);
     return replies.length ? NextResponse.json(replies) : new NextResponse(null, { status: 202 });
   }

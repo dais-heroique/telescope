@@ -60,6 +60,8 @@ export interface DpeEntry {
   surface: number | null;
   conso: number | null;
   adresse: string | null;
+  lieu: string | null; // identifiant de l'adresse dans la Base Adresse Nationale
+  remplace?: boolean; // un DPE plus récent existe pour la même maison
   banDate: string | null; // date d'interdiction de location (E/F/G)
   validiteFin: string | null;
 }
@@ -75,6 +77,8 @@ export interface UrbanReport {
   prescriptions: { libelle: string; type: string | null }[];
   servitudes: { type: string | null; fichier: string | null }[];
   permis: { id: string; type: string | null; kind: string | null; date: string | null; logements: number | null; demandeur: string | null; distance?: number }[];
+  /** Sources qui n'ont pas répondu. */
+  manque: string[];
   permisProches: { id: string; type: string | null; kind: string | null; date: string | null; logements: number | null; distance: number }[];
   gpuUrl: string;
 }
@@ -120,6 +124,8 @@ export interface RiskItem {
 export interface RiskReport {
   items: RiskItem[];
   icpe: { nom: string; distance?: number | null; regime?: string | null }[];
+  /** Sources qui n'ont pas répondu : leur absence ne veut pas dire « aucun risque ». */
+  manque: string[];
   source: string;
 }
 

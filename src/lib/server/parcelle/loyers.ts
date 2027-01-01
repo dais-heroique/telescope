@@ -12,12 +12,12 @@ type Rent = RentReport["commune"][number];
 /** Mode à la demande : CSV nationaux de la carte des loyers (5 Mo chacun), index par commune en mémoire. */
 async function liveRents(insee: string): Promise<Rent[]> {
   return cached(`loyers:${insee}`, 30 * 86400, async () => {
-    const ds = (await (await fetch(`https://www.data.gouv.fr/api/1/datasets/${SLUG}/`)).json()) as { resources: { title: string; format: string; url: string }[] };
+    const ds = (await (await fetch(`https://www.data.gouv.fr/api/1/datasets/${SLUG}/`, { signal: AbortSignal.timeout(8000) })).json()) as { resources: { title: string; format: string; url: string }[] };
     const out: Rent[] = [];
     for (const [type, re] of FILES) {
       const r = ds.resources.find((x) => re.test(x.title) && x.format === "csv");
       if (!r) continue;
-      const buf = Buffer.from(await (await fetch(r.url)).arrayBuffer());
+      const buf = Buffer.from(await (await fetch(r.url, { signal: AbortSignal.timeout(15000) })).arrayBuffer());
       const rows = parse(buf.toString("latin1"), { columns: true, delimiter: ";", skip_empty_lines: true }) as Record<string, string>[];
       const row = rows.find((x) => x.INSEE_C === insee);
       if (row) out.push({ insee, type, loyerM2: toNumber(row.loypredm2), min: toNumber(row["lwr.IPm2"]), max: toNumber(row["upr.IPm2"]), fiabilite: row.TYPPRED });

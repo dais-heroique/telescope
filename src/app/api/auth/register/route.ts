@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { emailSchema, passwordProblem } from "@/lib/auth/rules";
-import { accountByEmail, createAccount } from "@/lib/server/accounts";
+import { accountByEmail, createAccount, reprendreInscription } from "@/lib/server/accounts";
 import { openSession } from "@/lib/server/auth";
 import { fail, publicRoute, tooMany } from "@/lib/server/auth-route";
 import { mailEnabled, sendAlreadyRegistered, sendVerification } from "@/lib/server/mailer";
@@ -21,8 +21,9 @@ export const POST = publicRoute(body, async ({ ip, body }) => {
     if (!created) return fail(409, "Un compte existe déjà avec cette adresse.", { field: "email" });
     return openSession(NextResponse.json({ ok: true }), created.id, created.session_version);
   }
-  const account = created ?? (await accountByEmail(body.email));
+  let account = created ?? (await accountByEmail(body.email));
   if (account && (await allow("mail", account.email, 3, 3600))) {
+    if (!created && !account.email_verified_at) account = await reprendreInscription(account, body.name || null, body.password);
     const sent = await (account.email_verified_at ? sendAlreadyRegistered(account) : sendVerification(account));
     // Envoi d'e-mails en panne : l'inscription continue comme si la confirmation n'existait pas, elle sera redemandée plus tard
     if (!sent) return created ? openSession(NextResponse.json({ ok: true }), created.id, created.session_version) : fail(409, "Un compte existe déjà avec cette adresse.", { field: "email" });

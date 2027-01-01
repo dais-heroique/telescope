@@ -40,6 +40,9 @@ export async function copyCsvToStaging(sql: Sql, table: string, input: Readable,
   const it = (parser as AsyncIterable<Record<string, string>>)[Symbol.asyncIterator]();
   const first = await it.next();
   const cols = opts.select ?? (first.done ? [] : Object.keys(first.value));
+  // Colonne renommée par le producteur : s'arrêter, plutôt que d'enregistrer du vide sans rien dire
+  const absentes = first.done ? [] : cols.filter((c) => !(c in first.value));
+  if (absentes.length) throw new Error(`${table} : colonnes absentes du fichier (${absentes.join(", ")})`);
 
   if (!opts.append) {
     await sql.unsafe(`drop table if exists ${ident(table)}`);

@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { FAISABILITES_ESSAI, FAISABILITES_PAR_MOIS } from "@/config/offres";
+import { IDU_RE } from "@/lib/data/parsers";
 import { MAX_PARCELLES, PROGRAMMES, type Programme } from "@/lib/faisabilite/types";
 import { route } from "@/lib/server/api";
 import { fail, tooMany } from "@/lib/server/auth-route";
@@ -14,7 +15,7 @@ export const maxDuration = 300;
 export const GET = route({ plan: "ultime" }, async ({ user }) => ({ etudes: await lister(user.id), utilisees: await utilisees(user.id), max: await maximum(user.id), prete: iaPrete() }));
 
 const body = z.object({
-  idus: z.array(z.string().regex(/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/)).min(1).max(MAX_PARCELLES),
+  idus: z.array(z.string().regex(IDU_RE)).min(1).max(MAX_PARCELLES),
   programme: z.enum(Object.keys(PROGRAMMES) as [Programme, ...Programme[]]),
   souhaits: z.string().trim().max(800).default(""),
   demolir: z.boolean().default(true),

@@ -39,6 +39,21 @@ export async function createAccount(email: string, name: string | null, password
   return accountById(id);
 }
 
+/**
+ * Nouvelle inscription sur une adresse jamais confirmée : le dernier mot de passe choisi remplace le précédent. Sans cela, quelqu'un qui aurait
+ * inscrit l'adresse d'un autre garderait son propre mot de passe sur le compte une fois l'adresse confirmée. Un compte déjà utilisé ne change pas.
+ */
+export async function reprendreInscription(a: Account, name: string | null, password: string): Promise<Account> {
+  const r = await run(
+    `update accounts set password_hash = ?, name = ?, session_version = session_version + 1 where id = ? and email_verified_at is null and last_login_at is null
+     and not exists (select 1 from subscriptions s where s.account_id = accounts.id)`,
+    [await hashPassword(password), name, a.id],
+  );
+  if (!r.rowsAffected) return a;
+  forget(a.id);
+  return (await accountById(a.id)) ?? a;
+}
+
 export const touchLogin = (id: string) => run("update accounts set last_login_at = unixepoch() where id = ?", [id]).catch(() => undefined);
 
 export async function renameAccount(id: string, name: string | null) {

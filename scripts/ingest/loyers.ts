@@ -1,7 +1,7 @@
 import { Readable } from "node:stream";
 import { copyCsvToStaging } from "./lib/copy";
 import { db, trackRun } from "./lib/db";
-import { resolveResource } from "./lib/datagouv";
+import { listResources, resolveResource } from "./lib/datagouv";
 
 const FILES: { type: "appartement" | "appartement_t1_t2" | "appartement_t3_plus" | "maison"; match: RegExp }[] = [
   { type: "appartement", match: /^Indicateurs de loyer appartement$/i },
@@ -53,25 +53,36 @@ export async function ingestLoyers(dep: string) {
 }
 
 /**
+ * Colonnes de l'édition : le fichier de juin 2026 va de « ff_pp_total_20 » à « ff_pp_total_25 » et gagne une année à chaque parution.
+ * On prend la dernière année pour laquelle le parc ET les logements vacants sont donnés ; « 25 » décrit la situation au 1er janvier 2024.
+ */
+export function colonnesVacance(cols: string[]): { commune: string; total: string; vacants: string; annee: number } {
+  const commune = cols.find((c) => /^CODGEO_\d\d$/.test(c));
+  const an = cols.flatMap((c) => /^ff_pp_total_(\d\d)$/.exec(c)?.[1] ?? []).filter((x) => cols.includes(`pp_vacant_${x}`)).sort().at(-1);
+  if (!commune || !an) throw new Error(`LOVAC : colonnes inattendues (${cols.join(", ")})`);
+  return { commune, total: `ff_pp_total_${an}`, vacants: `pp_vacant_${an}`, annee: 2000 + Number(an) - 1 };
+}
+
+/**
  * LOVAC agrégé communal (open data, Latin-1). « s » = secret statistique.
- * Taux de vacance = logements vacants du parc privé / parc privé, à la même date de référence (01/01/2024).
+ * Taux de vacance = logements vacants du parc privé / parc privé, à la même date de référence.
  */
 export async function ingestVacance(dep: string) {
   return trackRun("vacance", dep, async () => {
     const sql = db();
-    const r = await resolveResource("logements-vacants-du-parc-prive-par-commune-departement-region-france-de-2020-a-2026", (x) => /Communes\.csv$/i.test(x.title));
+    // identifiant du jeu de données, et non son nom, qui change à chaque édition
+    const r = (await listResources("61816c6e23197bb34835228e")).find((x) => /Communes.*\.csv$/i.test(x.title));
+    if (!r) throw new Error("LOVAC : fichier des communes introuvable");
     const res = await fetch(r.url);
     if (!res.ok || !res.body) throw new Error(`LOVAC: HTTP ${res.status}`);
-    const n = await copyCsvToStaging(sql, "stg_lovac", Readable.fromWeb(res.body as never), {
-      delimiter: ";", encoding: "latin1", select: ["CODGEO_26", "pp_vacant_25", "ff_pp_total_25", "DEP"], filter: (row) => row.DEP === dep,
-    });
+    const n = await copyCsvToStaging(sql, "stg_lovac", Readable.fromWeb(res.body as never), { delimiter: ";", encoding: "latin1", filter: (row) => row.DEP === dep });
+    const c = colonnesVacance((await sql<{ column_name: string }[]>`select column_name from information_schema.columns where table_name = 'stg_lovac'`).map((x) => x.column_name));
     await sql`delete from vacance_communes where insee like ${dep + "%"}`;
     await sql`
       insert into vacance_communes (insee, annee, logements_total, logements_vacants, taux_vacance)
-      select "CODGEO_26", 2024, nullif("ff_pp_total_25", 's')::int, nullif("pp_vacant_25", 's')::int,
-             case when nullif("ff_pp_total_25",'s')::numeric > 0 and nullif("pp_vacant_25",'s') is not null
-                  then round(100 * "pp_vacant_25"::numeric / "ff_pp_total_25"::numeric, 2) end
-      from stg_lovac on conflict (insee) do update set taux_vacance = excluded.taux_vacance, logements_total = excluded.logements_total, logements_vacants = excluded.logements_vacants`;
+      select insee, ${c.annee}, total, vacants, case when total > 0 then round(100 * vacants::numeric / total, 2) end
+      from (select ${sql(c.commune)} as insee, nullif(nullif(${sql(c.total)}, 's'), '')::int as total, nullif(nullif(${sql(c.vacants)}, 's'), '')::int as vacants from stg_lovac) x
+      on conflict (insee) do update set annee = excluded.annee, taux_vacance = excluded.taux_vacance, logements_total = excluded.logements_total, logements_vacants = excluded.logements_vacants`;
     await sql`drop table if exists stg_lovac`;
     return { rows: n, sourceRef: r.url };
   });
