@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packCommunes } from "../../../scripts/export/make-shards";
-import { depOf, manifestFor, pickShards, ScopeTooWide, tileBBox, type Manifest } from "./shards";
+import { dansZone, depOf, enLots, manifestFor, pickShards, ScopeTooWide, tileBBox, type Manifest } from "./shards";
 
 describe("packCommunes", () => {
   const mk = (insee: string, x: number, y: number, w: number) => ({ insee, n: 1, w, bbox: [x, y, x + 0.01, y + 0.01] as [number, number, number, number] });
@@ -49,6 +49,12 @@ describe("routage des morceaux", () => {
     expect((await pickShards({ bbox: [6.1, 45.88, 6.3, 45.9] })).map((p) => p.shard.id).sort()).toEqual([0, 1]);
     expect(await pickShards({ bbox: [2.3, 48.8, 2.4, 48.9] })).toEqual([]);
     expect(await manifestFor("38")).toBeNull();
+  });
+  it("range les parcelles par morceau, sans celles qu'on ne peut pas lire", async () => {
+    const idus = ["74010000AB0001", "74281000AB0002", "74010000AB0003", "38185000AB0004"];
+    expect(await enLots(idus, 1)).toEqual([["74010000AB0001", "74010000AB0003"], ["74281000AB0002"]]);
+    expect(await enLots(idus, 4)).toEqual([["74010000AB0001", "74010000AB0003", "74281000AB0002"]]);
+    expect(await dansZone(["69"], () => enLots(idus))).toEqual([]);
   });
   it("calcule l'emprise d'une tuile", () => {
     const [x0, y0, x1, y1] = tileBBox(0, 0, 0);

@@ -39,11 +39,12 @@ export const POST = route({ plan: "avance", body }, async ({ user, body }) => {
   if (!rows.length) return NextResponse.json({ error: "Aucun bien dans la sélection." }, { status: 400 });
 
   const settings = await getSettings(user.id);
-  const { letters, excludedOpposition, duplicates } = await buildLetters(user.id, rows, tpl, settings);
+  const { letters, excludedOpposition, duplicates, manque } = await buildLetters(user.id, rows, tpl, settings);
   if (body.format === "preview") {
-    return { selected: rows.length, letters: letters.length, excludedOpposition, duplicates, sample: letters[0] ? { destinataire: letters[0].recipient.destinataire, adresse: letters[0].recipient.ligneAdresse, subject: letters[0].subject, body: letters[0].body } : null };
+    return { selected: rows.length, letters: letters.length, excludedOpposition, duplicates, manque, sample: letters[0] ? { destinataire: letters[0].recipient.destinataire, adresse: letters[0].recipient.ligneAdresse, subject: letters[0].subject, body: letters[0].body } : null };
   }
   if (!letters.length) return NextResponse.json({ error: "Tous les destinataires sont exclus : déjà servis ou dans votre liste d'opposition." }, { status: 400 });
+  if (manque.length) return NextResponse.json({ error: `À remplir d'abord dans Courriers : ${manque.join(", ")}.` }, { status: 400 });
 
   // L'historique n'est écrit qu'une fois le fichier prêt
   const batch = newId();

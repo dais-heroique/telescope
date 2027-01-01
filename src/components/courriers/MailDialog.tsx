@@ -10,7 +10,7 @@ import { appel, envoi, telecharger } from "@/lib/client";
 import { useAction } from "@/lib/hooks";
 
 export type MailScope = { idus: string[] } | { search: Record<string, unknown> };
-interface Preview { selected: number; letters: number; excludedOpposition: number; duplicates: number; sample: { destinataire: string; adresse: string; subject: string; body: string } | null }
+interface Preview { selected: number; letters: number; excludedOpposition: number; duplicates: number; manque: string[]; sample: { destinataire: string; adresse: string; subject: string; body: string } | null }
 interface Template { id: string; name: string; subject: string | null; body: string }
 const s = (n: number) => (n > 1 ? "s" : "");
 
@@ -24,7 +24,7 @@ export function MailDialog({ scope, onClose }: { scope: MailScope; onClose: () =
   const { enCours, lancer } = useAction();
   const p = apercu.data;
   const err = (tpls.error ?? apercu.error) as Error | null;
-  const pret = !enCours && !!p?.letters;
+  const pret = !enCours && !!p?.letters && !p.manque.length;
 
   return (
     <Fenetre titre="Courriers aux propriétaires" onClose={onClose}>
@@ -37,6 +37,7 @@ export function MailDialog({ scope, onClose }: { scope: MailScope; onClose: () =
       {p && (
         <div className="mt-3 space-y-2 text-sm">
           <p><strong>{p.letters}</strong> lettre{s(p.letters)} pour {p.selected} bien{s(p.selected)}{p.duplicates ? `, ${p.duplicates} doublon${s(p.duplicates)} écarté${s(p.duplicates)}` : ""}{p.excludedOpposition ? `, ${p.excludedOpposition} en opposition` : ""}</p>
+          {p.manque.length > 0 && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-xs">Il manque {p.manque.join(", ")} : la lettre partirait avec des trous. <Link href="/courriers" className="font-medium underline">Remplir maintenant</Link></p>}
           {p.sample && (
             <div className="rounded-lg border bg-card p-3 text-xs">
               <p className="font-semibold">{p.sample.destinataire}</p><p className="text-muted-foreground">{p.sample.adresse}</p>

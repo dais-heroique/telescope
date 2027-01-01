@@ -5,6 +5,8 @@ import { MESURES, type Donnees, type Mesure, type Regle, type Resultat, type Sce
 export const m2 = (v: number) => `${Math.round(v).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")} m²`;
 export const euros = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M€` : `${Math.round(v / 1000).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")} 000 €`);
 export const AVIS: Record<Resultat["constructible"], string> = { oui: "Constructible", sous_conditions: "Constructible sous conditions", non: "Non constructible", inconnu: "À confirmer en mairie" };
+/** Ce que l'étude n'a pas pu lire ; vide si tout a répondu. */
+export const sansReponse = (d: Donnees) => (d.manque?.length ? `Sans réponse des services officiels au moment de l'étude : ${d.manque.join(", ")}. À vérifier avant de conclure.` : "");
 export const AVERTISSEMENT = "Première étude indicative, préparée automatiquement à partir de données publiques. Ce n'est ni un projet d'architecte, ni un certificat d'urbanisme. Faites confirmer les règles en mairie avant de vous engager.";
 export const REFERENCES = `Bases du calcul : ${HYPOTHESES.etage} m par niveau, surface de plancher à ${HYPOTHESES.planchers * 100} % du volume bâti, surface habitable à ${HYPOTHESES.habitable.collectif * 100} % des planchers en collectif et ${HYPOTHESES.habitable.maisons * 100} % en maison, ${HYPOTHESES.m2ParPlace} m² par place de parking. Valeur des logements : surface habitable multipliée par le prix médian des ventes voisines, neuf et ancien confondus.`;
 

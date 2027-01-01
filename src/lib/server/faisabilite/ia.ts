@@ -56,6 +56,7 @@ Mesures : ${Object.entries(MESURES).map(([k, m]) => `${k} (${m.nom}${m.unite ? `
 
 Contraintes
 - Pars des données fournies (servitudes, prescriptions, risques, pente, bâti présent, forme du terrain). Dis ce que chacune change concrètement et écarte celles qui ne touchent pas le projet.
+- Une source citée dans « sources_sans_reponse » n'a pas répondu : ne conclus rien de son silence, et mets le point dans a_verifier.
 
 Scénarios
 - Trois scénarios vraiment différents, compatibles avec le programme demandé et les règles : par exemple prudent, équilibré, ambitieux, ou des formes différentes. Moins de trois si le terrain ne le permet pas ; aucun si rien n'est constructible.
@@ -73,7 +74,7 @@ function fiche(d: Donnees, programme: Programme, souhaits: string, demolir: bool
     commune: d.commune, adresse: d.adresse, surface_m2: Math.round(d.terrain.surface), nombre_de_parcelles: d.terrain.parcelles.length,
     longueur_sur_rue_m: m(true), longueur_contre_voisins_m: m(false), pente: d.pente ? `altitude de ${d.pente.min} à ${d.pente.max} m sur le terrain` : "inconnue",
     zones: d.zones.map((z) => ({ zone: z.libelle, nom: z.nom, part_du_terrain_pct: z.part })), commune_sans_plan_urbanisme: d.rnu,
-    prescriptions: d.prescriptions, servitudes: d.servitudes, risques: d.risques, hauteur_des_batiments_voisins_m: d.terrain.bati.filter((b) => !b.surTerrain).map((b) => Math.round(b.hauteur)).sort((a, b) => a - b), bati_present: d.bati, bati_present_sera: demolir ? "démoli" : "gardé",
+    prescriptions: d.prescriptions, servitudes: d.servitudes, risques: d.risques, sources_sans_reponse: d.manque ?? [], hauteur_des_batiments_voisins_m: d.terrain.bati.filter((b) => !b.surTerrain).map((b) => Math.round(b.hauteur)).sort((a, b) => a - b), bati_present: d.bati, bati_present_sera: demolir ? "démoli" : "gardé",
     permis_recents_autour: d.permis.slice(0, 10), prix_medians_m2: d.prix,
     programme_demande: PROGRAMMES[programme], souhaits: souhaits || "aucun",
   };

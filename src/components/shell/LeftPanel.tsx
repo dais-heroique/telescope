@@ -2,6 +2,7 @@
 
 import { Map as MapIcon, Satellite, SquareDashed } from "lucide-react";
 import { AddressSearch } from "./AddressSearch";
+import { Modules } from "./Header";
 import { FiltersPanel } from "./FiltersPanel";
 import { ResultsPanel } from "./ResultsPanel";
 import { Switch } from "@/components/ui/switch";
@@ -20,6 +21,7 @@ export function LeftPanel() {
   return (
     <aside className={`flex w-80 max-w-[88vw] shrink-0 flex-col gap-3 overflow-hidden border-r bg-card p-3 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:shadow-xl ${leftOpen === null ? "max-md:hidden" : ""}`} aria-label="Recherche, filtres, carte et résultats">
       <AddressSearch />
+      <Modules className="shrink-0 flex-wrap md:hidden" />
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 text-xs font-medium">
         {([["filtres", `Filtres${n ? ` (${n})` : ""}`], ["carte", "Carte"], ["resultats", zone ? "Liste · zone" : "Liste"]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={leftTab === k} onClick={() => setLeftTab(k)} className={`rounded-md px-2 py-1 transition-colors ${leftTab === k ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>

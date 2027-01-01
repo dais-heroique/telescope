@@ -22,7 +22,7 @@ import { appel as getJson } from "@/lib/client";
 import { STAGES } from "@/lib/crm/types";
 import { debutVentes, SANS_VENTES } from "@/lib/data/dvf";
 import { aerialBBox, aerialUrl, projectRings } from "@/lib/parcelle/geo";
-import { fmtDate, fmtEur, fmtM2 } from "@/lib/parcelle/format";
+import { fmtDate, fmtEur, fmtLoyer, fmtM2, fmtPermis } from "@/lib/parcelle/format";
 import type { Building, BusinessReport, EnergyReport, EnvReport, Occupant, OwnerEntity, OwnerReport, ParcelBase, RentReport, RiskReport, SalesReport, Synthese, UrbanReport } from "@/lib/parcelle/types";
 
 
@@ -279,7 +279,7 @@ function PermisList({ rows }: { rows: { id: string; type: string | null; kind: s
   return (
     <ul className="space-y-1 text-xs">
       {rows.map((p) => (
-        <li key={p.id} className="flex justify-between gap-2 rounded border px-2 py-1"><span>{p.type} · {p.kind} · {fmtDate(p.date)}{p.logements ? ` · ${p.logements} logement${p.logements > 1 ? "s" : ""}` : ""}{p.demandeur ? ` · ${p.demandeur}` : ""}</span>{p.distance !== undefined && <span className="text-muted-foreground">{p.distance} m</span>}</li>
+        <li key={p.id} className="flex justify-between gap-2 rounded border px-2 py-1"><span>{fmtPermis(p.type, p.kind)} · {fmtDate(p.date)}{p.logements ? ` · ${p.logements} logement${p.logements > 1 ? "s" : ""}` : ""}{p.demandeur ? ` · ${p.demandeur}` : ""}</span>{p.distance !== undefined && <span className="text-muted-foreground">{p.distance} m</span>}</li>
       ))}
     </ul>
   );
@@ -388,7 +388,7 @@ function LoyersTab({ base }: { base: ParcelBase }) {
               </div>
             ) : <p className="text-muted-foreground">Pas d&apos;indicateur de loyer pour cette commune.</p>}
             <dl>
-              {q.data.commune.map((c) => <Row key={c.type} k={`Loyer ${c.type}`} v={c.loyerM2 ? `${dixieme(c.loyerM2)} €/m²${c.min && c.max ? ` (${dixieme(c.min)} à ${dixieme(c.max)})` : ""}` : "—"} />)}
+              {q.data.commune.map((c) => <Row key={c.type} k={fmtLoyer(c.type)} v={c.loyerM2 ? `${dixieme(c.loyerM2)} €/m²${c.min && c.max ? ` (${dixieme(c.min)} à ${dixieme(c.max)})` : ""}` : "—"} />)}
               {q.data.vacance && <Row k="Logements vacants dans la commune (parc privé)" v={q.data.vacance.taux !== null ? `${dixieme(q.data.vacance.taux)} %` : "non publié (trop peu de logements)"} />}
             </dl>
             <p className="text-[11px] text-muted-foreground">Carte des loyers (annonces) : indicateur de commune, à utiliser comme ordre de grandeur.</p>

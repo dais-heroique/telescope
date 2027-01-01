@@ -19,6 +19,11 @@ export function renderTemplate(text: string, vars: LetterVars): string {
   return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (m, k: string) => (Object.hasOwn(vars, k) ? vars[k]! : m));
 }
 
+const A_REMPLIR = { agent: "votre nom", agence: "le nom de l'agence", signature: "la signature" } as const;
+/** Ce que le modèle utilise et que l'utilisateur n'a pas encore rempli : la lettre partirait avec un trou. */
+export const aRemplir = (text: string, vars: LetterVars): string[] =>
+  Object.entries(A_REMPLIR).filter(([k]) => new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`).test(text) && !vars[k]?.trim()).map(([, nom]) => nom);
+
 /** Paragraphes séparés par une ligne vide ; les retours à la ligne simples sont conservés. */
 export function toParagraphs(text: string): string[] {
   return text.replace(/\r\n/g, "\n").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
@@ -35,9 +40,9 @@ export const addressKeySansCp = (address: string): string => addressKey(address)
 export const DEFAULT_TEMPLATE = {
   name: "Prospection propriétaire",
   subject: "Votre bien situé {{adresse_bien}}",
-  body: `{{destinataire}},
+  body: `Madame, Monsieur,
 
-Je me permets de vous écrire au sujet de votre bien situé {{adresse_bien}} ({{commune}}, parcelle {{reference_cadastrale}}).
+Je me permets de vous écrire au sujet de votre bien situé {{adresse_bien}} (parcelle {{reference_cadastrale}}).
 
 Je suis {{agent}}, de {{agence}}. Je connais bien ce secteur et je reçois régulièrement des demandes d'acquéreurs à la recherche d'un bien comme le vôtre.
 

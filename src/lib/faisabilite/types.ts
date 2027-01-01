@@ -63,6 +63,8 @@ export interface Donnees {
   zones: { libelle: string; nom: string | null; type: string | null; part: number }[];
   rnu: boolean;
   prescriptions: string[]; servitudes: string[]; risques: { label: string; niveau: string | null; detail: string | null }[];
+  /** Sources qui n'ont pas répondu : à vérifier à la main (absent des études faites avant cet ajout). */
+  manque?: string[];
   pente: { min: number; max: number } | null;
   bati: { annee: number | null; niveaux: number | null; logements: number | null; surface: number | null; usage: string | null }[];
   prix: { type: string; median: number; n: number }[];

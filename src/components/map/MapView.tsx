@@ -12,6 +12,7 @@ import { avis } from "@/lib/avis";
 import { appel } from "@/lib/client";
 import { empriseDep } from "@/lib/geo/departements";
 import { addConforvaLayers, addMasque, setCleTuiles, setGeoJson, setConforvaTiles, syncConforvaLayers } from "@/lib/map/conforva-layers";
+import { fmtDate, fmtPermis } from "@/lib/parcelle/format";
 import { circlePolygon, haversine } from "@/lib/parcelle/geo";
 import { encodeFilters } from "@/lib/filters";
 import { useUi } from "@/lib/store";
@@ -335,9 +336,9 @@ export default function MapView() {
         const p = f.properties;
         let content: HTMLElement | null = null;
         if (f.layer.id === "dvf-circles") {
-          content = popupContent(`Vente du ${p.d}`, [`${eur(p.v)}`, p.p ? `${eur(p.p)}/m²` : "prix/m² non calculable", String(p.t ?? "")]);
+          content = popupContent(`Vente du ${fmtDate(p.d as string)}`, [`${eur(p.v)}`, p.p ? `${eur(p.p)}/m²` : "prix/m² non calculable", String(p.t ?? "")]);
         } else if (f.layer.id === "permis-circles") {
-          content = popupContent(`${p.t ?? "Permis"} du ${p.d}`, [p.nl ? `${p.nl} logement(s)` : "", String(p.k ?? "")].filter(Boolean));
+          content = popupContent(fmtPermis(p.t as string, p.k as string), [`Autorisé le ${fmtDate(p.d as string)}`, p.nl ? `${p.nl} logement${Number(p.nl) > 1 ? "s" : ""}` : ""].filter(Boolean));
         } else if (f.layer.id === "copros-circles") {
           content = popupContent(String(p.n ?? "Copropriété"), [`${p.lots ?? "?"} lots`, p.per ? `Construite : ${p.per}` : ""].filter(Boolean));
         }

@@ -61,7 +61,7 @@ export async function renderEtudePdf(e: Etude, s: AgencySettings): Promise<Buffe
         <Text style={st.h2}>Étiquettes DPE (dernier diagnostic par parcelle)</Text>
         <Bars rows={e.dpe.map((d) => ({ label: d.label, v: d.n, text: n(d.n) }))} />
         <Text style={st.h2}>Autorisations d&apos;urbanisme par année</Text>
-        <Bars rows={e.permis.byYear.map((p) => ({ label: String(p.year), v: p.n, text: `${n(p.n)} · ${n(p.logements)} lgt` }))} />
+        <Bars rows={e.permis.byYear.map((p) => ({ label: String(p.year), v: p.n, text: `${n(p.n)} · ${n(p.logements)} logements` }))} />
         {e.social?.logements != null && <Text style={{ marginTop: 10 }}>Parc locatif social (RPLS) : {n(e.social.logements)} logements.</Text>}
         {e.notes.map((t, i) => <Text key={i} style={{ marginTop: 3, color: "#666" }}>{net(t)}</Text>)}
         <Text style={st.foot} fixed>Sources : DVF (Etalab), BDNB (CSTB), ADEME, Sitadel (SDES), RPLS, geo.api.gouv.fr. Licence Ouverte 2.0.</Text>

@@ -8,7 +8,7 @@ import { AlertTriangle, Check, FileDown, HelpCircle, Loader2, Trash2 } from "luc
 import { Button } from "@/components/ui/button";
 import { appel, envoi, telecharger } from "@/lib/client";
 import { planMasse, volumes } from "@/lib/faisabilite/dessin";
-import { AVERTISSEMENT, AVIS, euros, lignes, m2, niveaux, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
+import { AVERTISSEMENT, AVIS, euros, lignes, m2, niveaux, mesuresDe, origineRegle, REFERENCES, sansReponse, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
 import { MESURES, PROGRAMMES, type Donnees, type Faisabilite, type Resultat, type Scenario } from "@/lib/faisabilite/types";
 import { useAction } from "@/lib/hooks";
 import { DessinSvg } from "./DessinSvg";
@@ -90,6 +90,8 @@ function Resultats({ e, r, d }: { e: Faisabilite; r: Resultat; d: Donnees }) {
           </ul>
         </section>
       )}
+
+      {sansReponse(d) && <p className="max-w-[75ch] rounded-lg border bg-muted p-4 text-sm">{sansReponse(d)}</p>}
 
       {r.contraintes.length > 0 && (
         <section>

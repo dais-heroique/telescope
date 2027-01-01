@@ -1,4 +1,4 @@
-import { addressKey, addressKeySansCp, renderTemplate, type LetterVars } from "@/lib/mail/render";
+import { addressKey, addressKeySansCp, aRemplir, renderTemplate, type LetterVars } from "@/lib/mail/render";
 import { cached, fetchJson, soft } from "./cache";
 import { getCompany } from "./entreprises";
 import { appQuery, appQueryOne, run } from "./db";
@@ -132,5 +132,5 @@ export async function buildLetters(owner: string, rows: ParcelOwnerRow[], tpl: {
     const vars = varsFor(r, s);
     letters.push({ recipient: r, vars, subject: renderTemplate(tpl.subject ?? "", vars), body: renderTemplate(tpl.body, vars) });
   }
-  return { letters, excludedOpposition, duplicates };
+  return { letters, excludedOpposition, duplicates, manque: letters[0] ? aRemplir(`${tpl.subject ?? ""}\n${tpl.body}`, letters[0].vars) : [] };
 }

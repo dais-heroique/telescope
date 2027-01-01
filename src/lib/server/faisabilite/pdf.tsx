@@ -1,6 +1,6 @@
 import { Document, G, Link, Page, Polygon, Polyline, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { planMasse, volumes, type Dessin } from "@/lib/faisabilite/dessin";
-import { AVERTISSEMENT, AVIS, lignes, m2, mesuresDe, origineRegle, REFERENCES, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
+import { AVERTISSEMENT, AVIS, lignes, m2, mesuresDe, origineRegle, REFERENCES, sansReponse, source, valeurRegle, zonesTexte } from "@/lib/faisabilite/textes";
 import { MESURES, PROGRAMMES, type Faisabilite } from "@/lib/faisabilite/types";
 import type { AgencySettings } from "../letters";
 import { net } from "../pdf-texte";
@@ -95,6 +95,7 @@ export async function renderFaisabilitePdf(e: Faisabilite, s: AgencySettings): P
         ))}
         {r.contraintes.length > 0 && <Text style={st.h2}>Les contraintes du terrain</Text>}
         {r.contraintes.map((c, i) => <View key={i} style={st.ligne} wrap={false}><Text style={{ ...st.b, width: 95 }}>{net(c.sujet)}</Text><Text style={{ flex: 1 }}>{net(c.effet)}</Text><Text style={{ ...st.gris, width: 90, textAlign: "right" }}>{c.importance}</Text></View>)}
+        {sansReponse(d) && <Text style={{ marginTop: 10 }}>{net(sansReponse(d))}</Text>}
         {r.a_verifier.length > 0 && <Text style={st.h2}>À vérifier avant d&apos;aller plus loin</Text>}
         {r.a_verifier.map((v, i) => <View key={i} style={st.ligne} wrap={false}><Text style={{ flex: 1 }}>{net(v.point)}</Text><Text style={{ ...st.gris, width: 150, textAlign: "right" }}>{net(v.aupres_de)}</Text></View>)}
         <Pied />

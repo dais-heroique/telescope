@@ -99,8 +99,11 @@ export async function rassembler(idus: string[]): Promise<{ donnees: Donnees; re
       return { base, bati, risques, urba, appart, maison, contours };
     }).catch((e) => (console.warn("[faisabilite] fiche", e instanceof Error ? e.message : e), null)),
   ]);
+  // Sans le zonage, l'étude ne vaudrait rien : mieux vaut s'arrêter avant de la payer
+  if (!zones) throw new ErreurEtude("Le Géoportail de l'urbanisme ne répond pas. Réessayez un peu plus tard.");
+  const manque = [!(surf && lin && pct) && "prescriptions d'urbanisme", !sup && "servitudes", ...(fiche?.risques ? fiche.risques.manque.map((m) => `risques (${m})`) : ["risques"])].filter((x) => typeof x === "string");
   terrain.bati = fiche?.contours ?? [];
-  const parts = partsZones(terrain, zones?.features ?? []);
+  const parts = partsZones(terrain, zones.features);
   const alts = (alti?.elevations ?? []).filter((v) => v > -100 && v < 5000);
   const prix = [["Appartement", fiche?.appart], ["Maison", fiche?.maison]] as const;
   const ancre = Number(parts[0]?.z.nomfic?.match(/#page=(\d+)/)?.[1] ?? parts[0]?.z.urlfic?.match(/#page=(\d+)/)?.[1]);
@@ -114,6 +117,7 @@ export async function rassembler(idus: string[]): Promise<{ donnees: Donnees; re
       prescriptions: uniques([surf, lin, pct].flatMap((x) => x?.features.map((f) => f.properties.libelle ?? f.properties.txt) ?? [])),
       servitudes: uniques(sup?.features.map((f) => [f.properties.typeass ?? f.properties.suptype?.toUpperCase(), f.properties.nomsuplitt].filter(Boolean).join(" : ")) ?? []),
       risques: (fiche?.risques?.items ?? []).map((r) => ({ label: r.label, niveau: r.level ?? null, detail: r.detail?.slice(0, 400) ?? null })),
+      manque,
       pente: alts.length > 2 ? { min: Math.round(Math.min(...alts) * 10) / 10, max: Math.round(Math.max(...alts) * 10) / 10 } : null,
       bati: (fiche?.bati ?? []).slice(0, 10).map((b) => ({ annee: b.anneeConstruction, niveaux: b.nbNiveaux, logements: b.nbLogements, surface: b.surfaceSol, usage: b.usage })),
       prix: prix.flatMap(([type, v]) => (v?.stats.medianPrixM2 && v.stats.n >= 5 ? [{ type, median: v.stats.medianPrixM2, n: v.stats.n }] : [])),
