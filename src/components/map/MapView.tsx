@@ -127,6 +127,17 @@ export default function MapView() {
       const b = map.getBounds();
       useUi.getState().setViewport({ bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom: map.getZoom() });
     };
+    // Une carte vide se lit « il n'y a rien ici » : on dit quand c'est une panne, au plus une fois par minute et par source
+    const pannes = new Map<string, number>();
+    map.on("error", (e) => {
+      const source = (e as { sourceId?: string }).sourceId ?? "";
+      console.warn("[carte]", source, e.error?.message);
+      if (!source.startsWith("v-")) return;
+      const enedis = /^v-(hta|bt|postes-htabt)/.test(source), cle = enedis ? "enedis" : "carte";
+      if (Date.now() - (pannes.get(cle) ?? 0) < 60_000) return;
+      pannes.set(cle, Date.now());
+      avis(enedis ? "Enedis ne répond pas : le réseau électrique ne peut pas s'afficher pour le moment." : "Une partie de la carte ne s'est pas chargée. Déplacez-la un peu ou réessayez dans un instant.");
+    });
     map.on("moveend", () => {
       try {
         const c = map.getCenter();

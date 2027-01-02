@@ -49,6 +49,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ layer: stri
   } catch (e) {
     if (e instanceof ScopeTooWide || e instanceof HorsZone) return vide();
     if (e instanceof ScopeBusy) return new NextResponse(null, { status: 503, headers: { "Retry-After": "2" } });
+    if (isExternalLayer(layer)) {
+      console.warn("[reseau]", layer, e instanceof Error ? e.message : e);
+      return NextResponse.json({ error: "Enedis ne répond pas pour le moment." }, { status: 502 });
+    }
     console.error("tile error", layer, zi, xi, yi, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "Un problème est survenu de notre côté. Réessayez dans un instant." }, { status: 500 });
   }
